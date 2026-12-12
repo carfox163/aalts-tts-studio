@@ -72,7 +72,18 @@ DEBUG_DIR = _pick_dir(os.path.join(BASE_DIR, "debug"), "AALTS_TTS_DEBUG", "debug
 
 HOST = os.environ.get("AALTS_TTS_HOST") or ("0.0.0.0" if _ENV_PORT else "127.0.0.1")
 PORT = int(_ENV_PORT or 8765)
-VERSION = "1.0.0"
+def _read_version():
+    try:
+        with open(os.path.join(BASE_DIR, "VERSION"), encoding="utf-8") as f:
+            v = f.read().strip()
+        if v:
+            return v
+    except Exception:
+        pass
+    return "12.12"
+
+
+VERSION = _read_version()
 
 # ----------------------------------------------------------------------------
 # 工具
@@ -461,6 +472,11 @@ def synthesize(text: str, voice: str, rate=1.0, pitch=0.0, volume=1.0):
 # HTTP
 # ----------------------------------------------------------------------------
 
+# edge-tts 输出：MPEG-2 Layer III / 48kbps / 24kHz / mono / CBR，
+# 每帧 144 字节 = 576 samples = 24ms，且没有 ID3/Xing 头。
+# 同参数的帧流可直接首尾相接；「帧头 + 全 0 载荷」就是一帧静音。
+_SILENCE_MP3_FRAME = bytes.fromhex("fff364c4") + bytes(140)
+
 SHIM_CORS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -580,6 +596,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._serve_file(os.path.join(STATIC_DIR, "bookmarklet.js"), "application/javascript; charset=utf-8")
             if path.startswith("/static/"):
                 return self._serve_file(os.path.join(STATIC_DIR, os.path.basename(path)))
+            if path == "/version":
+                return self._json({"ok": True, "version": VERSION})
             if path == "/health":
                 return self._json(
                     {
@@ -622,6 +640,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self._voices_payload())  # 允许 POST 便于跨域预检省事
             if path == "/export/zip":
                 return self._export_zip(self._read_json())
+            if path == "/export/mp3":
+                return self._export_mp3(self._read_json())
             if path == "/debug/save":
                 # 诊断用：把浏览器里生成的二进制原样落盘，便于用 ffprobe 验证是否可播
                 qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
@@ -807,6 +827,83 @@ class Handler(BaseHTTPRequestHandler):
             {
                 "Content-Disposition": "attachment; filename*=UTF-8''"
                 + urllib.parse.quote(name + "_TTS.zip")
+            },
+        )
+
+    def _export_mp3(self, body):
+        """整篇合成**一个** MP3：并发合成 + 帧流拼接 + 注入静音帧，零外部依赖。"""
+        segs = body.get("segments") or []
+        if not segs:
+            return self._json({"ok": False, "error": "没有可导出的段落"}, 400)
+        voice = body.get("voice") or "edge:zh-CN-YunyangNeural"
+        rate = clamp(body.get("rate", 1.0), 0.3, 3.0, 1.0)
+        pitch = clamp(body.get("pitch", 0.0), -8, 8, 0.0)
+        vol = clamp(body.get("volume", 1.0), 0, 1, 1.0)
+        gap_ms = int(clamp(body.get("gapMs", 350), 0, 10000, 350))
+        name = (body.get("name") or "听力材料").strip() or "听力材料"
+
+        jobs = []
+        for i, s in enumerate(segs):
+            text = (s.get("text") or "").strip()
+            if not text:
+                continue
+            jobs.append(
+                (
+                    i,
+                    text,
+                    s.get("voice") or voice,
+                    clamp(s.get("rate", rate), 0.3, 3.0, rate),
+                    clamp(s.get("pitch", pitch), -8, 8, pitch),
+                )
+            )
+        pre = {}
+        if jobs:
+            def _one(job):
+                i, text, v, r, p = job
+                try:
+                    return i, synthesize(text, v, r, p, vol)
+                except Exception as e:
+                    return i, e
+
+            with ThreadPoolExecutor(max_workers=min(4, len(jobs))) as ex:
+                for i, res in ex.map(_one, jobs):
+                    pre[i] = res
+
+        def silence(ms):
+            return _SILENCE_MP3_FRAME * max(0, int(round(ms / 24.0)))
+
+        out = bytearray()
+        for i, s in enumerate(segs):
+            text = (s.get("text") or "").strip()
+            pause = int(clamp(s.get("pauseAfter", gap_ms), 0, 60000, gap_ms))
+            if not text:
+                out += silence(pause)
+                continue
+            res = pre.get(i)
+            if res is None or isinstance(res, Exception):
+                continue
+            data, mime, ext = res
+            if ext != "mp3":
+                return self._json(
+                    {
+                        "ok": False,
+                        "error": "第 %d 段是 %s（SAPI 只能输出 WAV），请改用 Edge 音色后再导出 MP3" % (i + 1, ext),
+                    },
+                    400,
+                )
+            out += data
+            out += silence(pause)
+        if not out:
+            return self._json({"ok": False, "error": "合成结果为空"}, 500)
+
+        data = bytes(out)
+        self._send(
+            200,
+            data,
+            "audio/mpeg",
+            {
+                "Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(name + ".mp3"),
+                "X-TTS-Frames": str(len(data) // 144),
             },
         )
 

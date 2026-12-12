@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AALTS TTS 控制台 · CreativeLearner</title>
+<title>🎙️CreativeLearner TTS 在线配音坊</title>
 <style>
   :root{
     --bg:#f6f7f9; --card:#fff; --line:#e4e7ec; --ink:#101828; --sub:#475467; --dim:#98a2b3;
@@ -23,10 +23,13 @@
   .brand{display:flex;align-items:center;gap:14px}
   a.brand-logo-link{display:inline-flex;flex:none;text-decoration:none;transition:transform .18s}
   a.brand-logo-link:hover{transform:translateY(-1px)}
-  img.logo{height:42px;width:auto;border-radius:10px;background:#fff;padding:4px;flex:none;box-shadow:var(--shadow)}
-  @media (max-width:640px){ .brand{gap:10px} img.logo{height:34px} }
-  .wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.85fr);gap:16px;padding:16px 26px 40px;align-items:start}
-  @media (max-width:1040px){ .wrap{grid-template-columns:1fr} }
+  img.logo{height:67px;width:auto;border-radius:10px;background:#fff;padding:4px;flex:none;box-shadow:var(--shadow)}
+  @media (max-width:640px){ .brand{gap:10px} img.logo{height:54px} }
+  .wrap{display:grid;grid-template-columns:minmax(0,var(--lw,1.55fr)) 10px minmax(310px,var(--rw,.75fr));gap:14px;padding:16px 26px 40px;align-items:start}
+  .splitter{cursor:col-resize;position:relative;min-height:420px;border-radius:6px;touch-action:none}
+  .splitter::before{content:"";position:absolute;left:4px;top:10%;bottom:10%;width:2px;border-radius:2px;background:var(--line);transition:background .15s}
+  .splitter:hover::before,.splitter.drag::before{background:var(--brand);box-shadow:0 0 0 2px rgba(21,94,239,.15)}
+  @media (max-width:1040px){ .wrap{grid-template-columns:1fr} .splitter{display:none} }
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
   .card h2{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--sub);letter-spacing:.4px;text-transform:uppercase}
   textarea{width:100%;min-height:260px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:12px 14px;
@@ -63,6 +66,10 @@
   .sent .tag.role{background:#eef4ff;color:#155eef;border:1px solid #c7d7fe}
   .sent .tag.role.f{background:#fdf2fa;color:#c11574;border-color:#fcceee}
   .sent .tag.pause{background:#fff6e8;color:#b54708;border:1px solid #fedf89}
+  .sent .tag.voice{background:#f2f4f7;color:#475467;border:1px solid var(--line);max-width:130px;overflow:hidden;text-overflow:ellipsis}
+  .mini-btn{font-size:10.5px;color:var(--brand);background:none;border:none;padding:0 2px 0 6px;font-weight:400}
+  .mini-btn:hover{text-decoration:underline}
+  .corner{position:fixed;right:12px;bottom:8px;z-index:9;font-size:11px;color:var(--dim);opacity:.78;pointer-events:none;letter-spacing:.2px}
   /* 快捷编辑区 */
   .quick{margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:linear-gradient(180deg,rgba(21,94,239,.035),transparent)}
   .quick .qrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -127,9 +134,9 @@
       <img class="logo" src="/static/creativelearner-logo.jpeg" alt="CreativeLearner 品牌 Logo">
     </a>
     <div>
-      <h1>AALTS TTS 控制台</h1>
+      <h1>🎙️CreativeLearner TTS 在线配音坊</h1>
       <div class="sub">
-        语速 / 音调 / 停顿 / 角色 / 导出 · 引擎：Edge 在线神经语音（云端）＋ Windows SAPI（本机，需 natural voice）
+        语速 / 音调 / 停顿 / 角色 / 导出 · 引擎：Edge 在线神经语音（云端）＋ Windows SAPI（本机，需 <a href="https://ocng7yjui0em.feishu.cn/wiki/Kmf7wwsubilTUAk5xpHcAvGGneb" target="_blank" rel="noopener noreferrer" title="点击查看 natural voice 安装说明（新窗口打开）" style="color:var(--brand)">natural voice</a>）
         · <span id="engInfo"></span>
       </div>
     </div>
@@ -179,12 +186,15 @@
     </div>
 
     <div class="card" style="margin-top:16px">
-      <h2>② 分句预览（点击逐句试听）</h2>
+      <h2 style="display:flex;align-items:center;gap:16px">② 分句预览（点击逐句试听）
+        <label class="mini" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--sub)"><input type="checkbox" id="follow"> 连读（读完自动下一句）</label>
+      </h2>
       <div class="sents" id="sents"><div class="meta" style="padding:12px">尚无内容</div></div>
       <div class="meta" id="durInfo"></div>
     </div>
   </div>
 
+  <div class="splitter" id="splitter" title="拖动调整左右栏宽度"></div>
   <!-- 右：参数 -->
   <div>
     <div class="card">
@@ -196,20 +206,31 @@
         </div>
         <div class="mini" id="roleMini">[男] [女] [男1] [女1] [男2] [女2] [男3] [女3]</div>
       </div>
+      <div style="margin-bottom:12px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px">
+        <label class="f">无角色时 · 按段落语种自动选音色</label>
+        <div class="grid2">
+          <div><label class="mini">中文段落</label><select id="voiceZh"></select></div>
+          <div><label class="mini">英文段落</label><select id="voiceEn"></select></div>
+        </div>
+        <div style="margin-top:8px"><label class="mini">中英混合段落</label><select id="voiceMix"></select></div>
+        <div class="mini" style="margin-top:7px;color:var(--dim);line-height:1.5">
+          默认：中文 Yunyang · 英文 Ryan · 混合 Ava Multilingual。<br>每句实际使用的音色显示在分句预览里。
+        </div>
+      </div>
       <div style="margin-bottom:12px">
-        <label class="f">引擎 / 音色（无角色标记或未勾选角色朗读时使用）</label>
+        <label class="f">引擎 / 音色（兜底音色）</label>
         <select id="voice"></select>
       </div>
       <div style="margin-bottom:12px">
-        <label class="f">语速 <span id="rateV" class="val" style="float:right">1.00×</span></label>
+        <label class="f">语速 <button class="mini-btn" data-def="rate" style="float:right" title="恢复默认值">默认值</button><span id="rateV" class="val" style="float:right;margin-right:4px">1.00×</span></label>
         <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1">
       </div>
       <div style="margin-bottom:12px">
-        <label class="f">音调（半音）<span id="pitchV" class="val" style="float:right">0</span></label>
+        <label class="f">音调（半音）<button class="mini-btn" data-def="pitch" style="float:right" title="恢复默认值">默认值</button><span id="pitchV" class="val" style="float:right;margin-right:4px">0</span></label>
         <input type="range" id="pitch" min="-6" max="6" step="0.5" value="0">
       </div>
       <div style="margin-bottom:12px">
-        <label class="f">音量 <span id="volV" class="val" style="float:right">100%</span></label>
+        <label class="f">音量 <button class="mini-btn" data-def="vol" style="float:right" title="恢复默认值">默认值</button><span id="volV" class="val" style="float:right;margin-right:4px">100%</span></label>
         <input type="range" id="vol" min="0.2" max="1" step="0.05" value="1">
       </div>
       <div class="grid2">
@@ -238,6 +259,7 @@
       </div>
       <div class="progress" id="prog"><i></i></div>
       <div class="row" style="gap:8px;margin-top:12px">
+        <button class="primary" id="btnMp3" style="flex:1">⬇ 导出 MP3</button>
         <button id="btnWav" style="flex:1">⬇ 导出 WAV</button>
         <button id="btnZip" style="flex:1">⬇ 导出 ZIP</button>
       </div>
@@ -285,8 +307,15 @@ const BASE = (window.AALTS_TTS_BASE || location.origin).replace(/\/+$/, "");
 /* 云端分享链接（*.app.workbuddy.host）要求每个请求都带 sharecode，否则网关返回「链接不完整」 */
 const SHARE = (function(){ try { return new URLSearchParams(location.search).get("sharecode") || ""; } catch(e){ return ""; } })();
 function api(path){ return BASE + path + (SHARE ? (path.indexOf("?")>=0?"&":"?") + "sharecode=" + encodeURIComponent(SHARE) : ""); }
+/* 无角色标记时的按语种默认音色：中文 Yunyang / 英文 Ryan / 中英混合 Ava Multilingual */
+const LANG_VOICE_DEFAULT = {
+  zh:  "edge:zh-CN-YunyangNeural",
+  en:  "edge:en-GB-RyanNeural",
+  mix: "edge:en-US-AvaMultilingualNeural"
+};
 const state = { voices: [], cur: null, ctx: null, playing: false, stopFlag: false,
-                roleOn: true, roleMap: {} };
+                roleOn: true, roleMap: {}, roleMapV: 2, gen: 0,
+                langVoice: Object.assign({}, LANG_VOICE_DEFAULT) };
 
 function toast(msg){
   const t = $("toast"); t.textContent = msg; t.classList.add("on");
@@ -296,7 +325,8 @@ function save(){
   try{ localStorage.setItem("aalts.studio", JSON.stringify({
     text:$("text").value, voice:$("voice").value, rate:$("rate").value,
     pitch:$("pitch").value, vol:$("vol").value, gap:$("gap").value,
-    roleOn:$("roleOn").checked, roleMap:state.roleMap
+    roleOn:$("roleOn").checked, roleMap:state.roleMap, roleMapV:state.roleMapV,
+    langVoice:state.langVoice
   })); }catch(e){}
 }
 function load(){
@@ -308,7 +338,9 @@ function load(){
     if(s.pitch) $("pitch").value = s.pitch;
     if(s.vol) $("vol").value = s.vol;
     if(typeof s.roleOn === "boolean"){ $("roleOn").checked = s.roleOn; state.roleOn = s.roleOn; }
-    if(s.roleMap && typeof s.roleMap === "object") state.roleMap = s.roleMap;
+    /* 2026-12-12 换了 8 角色推荐音色；旧定制表不继承，否则弹窗仍显示旧值 */
+    if(s.roleMapV === state.roleMapV && s.roleMap && typeof s.roleMap === "object") state.roleMap = s.roleMap;
+    if(s.langVoice) Object.assign(state.langVoice, LANG_VOICE_DEFAULT, s.langVoice);
   }catch(e){}
 }
 
@@ -339,24 +371,47 @@ window.addEventListener("message", e=>{
 });
 
 /* ============================ 分句 ============================ */
-const ABBR = /(\b(?:mr|mrs|ms|dr|prof|st|vs|etc|e\.g|i\.e|fig|no|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\.)$/i;
+/* 句末判定：英文句号是分句的重灾区（网址 / e.g. / 3.5 / Mr. / U.S. / a.m.）。
+   旧版用 p.match(re) 再拼匹配片段，**未匹配的正文会被静默丢弃** ——
+   表现为"句子莫名少半截"（一句英文只剩 "S."），而且不报错。
+   这里改成逐字符扫描，任何字符一定进 out，不丢字。 */
+const ABBR_W = /(?:^|[\s"'“”‘’(\[（【])(?:mr|mrs|ms|dr|prof|st|vs|etc|e\.g|i\.e|fig|no|inc|ltd|jr|sr|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|u\.s|u\.k|a\.m|p\.m)\.$/i;
+const INITIALISM = /(?:^|[\s"'“”‘’(\[（【])(?:[A-Za-z]\.)+[A-Za-z]?\.?$/;
+const TLDS = new Set(("com org net cn io edu gov co app dev me info xyz top tech site online shop " +
+                      "html htm pdf mp3 wav txt json js css png jpg jpeg gif svg").split(" "));
+
+function dotEndsSentence(before, after){
+  const n1 = after.charAt(0);
+  if(/[A-Za-z0-9]/.test(n1)) return false;                  // .org / 3.5 / e.g  —— 紧贴字母数字
+  const word = (after.match(/^\s*([A-Za-z][A-Za-z0-9-]*)/) || [])[1] || "";
+  if(word && TLDS.has(word.toLowerCase())) return false;     // www.xxx.com 之后带空格
+  const tail = before + ".";
+  if(ABBR_W.test(tail) || INITIALISM.test(tail)) return false;
+  if(/^\s*\d+$/.test(before)) return false;                  // 题号 1. / 13. 不单独成句
+  return true;
+}
+
 function splitSentences(text){
   text = String(text||"").replace(/\r\n?/g,"\n").replace(/[ \t]+/g," ");
-  const paras = text.split(/\n+/).map(s=>s.trim()).filter(Boolean);
   const out = [];
-  paras.forEach(p=>{
-    const re = /[^。！？；!?…\.]*(?:[。！？；!?…]+|\.(?=\s|$|["'”’）)]))[。！？；!?…\.]*["'”’）)]*/g;
-    const m = p.match(re);
-    if(!m){ out.push(p); return; }
-    let buf = "";
-    m.forEach(seg=>{
-      buf += seg;
-      const s = buf.trim();
-      if(!s) return;
-      if(ABBR.test(s) || /\b\d+\.$/.test(s) || /^\d+\.$/.test(s)) return;
-      if(/[。！？；!?…]$/.test(s) || /\.["'”’）)]?$/.test(s)){ out.push(s); buf=""; }
-    });
-    if(buf.trim()) out.push(buf.trim());
+  text.split(/\n+/).map(s=>s.trim()).filter(Boolean).forEach(p=>{
+    let start = 0;
+    for(let i=0;i<p.length;i++){
+      const ch = p.charAt(i);
+      let cut = false;
+      if(ch === "."){ cut = dotEndsSentence(p.slice(start, i), p.slice(i+1)); }
+      else if(/[。！？；!?…]/.test(ch)){ cut = true; }
+      if(!cut) continue;
+      let end = i + 1;
+      while(end < p.length && /[。！？；!?…\.]/.test(p.charAt(end))) end++;   // 吞掉连续终止符 ... ?!
+      while(end < p.length && /["'”’）)\]】]/.test(p.charAt(end))) end++;    // 吞掉右引号/右括号
+      const s = p.slice(start, end).trim();
+      if(s) out.push(s);
+      start = end;
+      i = end - 1;
+    }
+    const tail = p.slice(start).trim();
+    if(tail) out.push(tail);
   });
   return out.filter(s=>s.replace(/\s/g,"").length>0);
 }
@@ -406,6 +461,7 @@ async function playText(text, p, onStart){
   });
 }
 function stopAll(){
+  state.gen++;                       // 让正在连读的循环立即失效
   state.stopFlag = true;
   if(state.cur){ try{ state.cur.stop(); }catch(e){} state.cur = null; }
   state.playing = false;
@@ -419,7 +475,7 @@ async function playAll(){
   const list = parseScript($("text").value);
   if(!list.length){ toast("先输入听力稿"); return; }
   const base = params(), gap = +$("gap").value;
-  state.playing = true; state.stopFlag = false;
+  state.gen++; state.playing = true; state.stopFlag = false;
   $("btnPlay").textContent = "■ 暂停";
   $("prog").classList.add("on");
   for(let i=0;i<list.length;i++){
@@ -543,6 +599,36 @@ async function exportZip(){
   download(await r.blob(), "听力材料_TTS.zip");
   $("status").textContent = "ZIP 已导出（含 seg_*.mp3/wav、plan.json、subtitles.srt）";
 }
+/* 导出单个 MP3：服务端并发合成后按帧拼接，停顿用静音帧注入。
+   文件约 48kbps / 24kHz，比 WAV 小 4 倍左右，可直接拷进播放器或课件。 */
+async function exportMp3(){
+  const items = parseScript($("text").value);
+  if(!items.length){ toast("先输入听力稿"); return; }
+  const base = params(), gap = +$("gap").value;
+  const segments = items.map(it=>{
+    const par = segParams(it, base);
+    return { text: it.text || "", voice: par.voice, rate: par.rate, pitch: par.pitch,
+             pauseAfter: it.pauseMs || (it.text ? gap : 0) };
+  });
+  $("status").textContent = "合成单个 MP3 中…";
+  $("prog").classList.add("on"); setProg(20);
+  try{
+    const r = await fetch(api("/export/mp3"), {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name:"听力材料", voice:base.voice, rate:base.rate, pitch:base.pitch,
+        gapMs:gap, segments:segments})});
+    if(!r.ok){
+      let j = {}; try{ j = await r.json(); }catch(e){}
+      $("status").textContent = "MP3 导出失败：" + (j.error || "HTTP " + r.status);
+      return;
+    }
+    const blob = await r.blob();
+    download(blob, `听力材料_${base.rate.toFixed(2)}x.mp3`);
+    setProg(100);
+    $("status").textContent = `MP3 已导出 · ${(blob.size/1024).toFixed(0)} KB（单文件 / 24kHz / 48kbps）`;
+  }catch(e){
+    $("status").textContent = "MP3 导出失败：" + e.message;
+  }
+}
 function exportSrt(){
   const items = parseScript($("text").value);
   if(!items.length){ toast("先输入听力稿"); return; }
@@ -563,6 +649,44 @@ const srtT = t => {
   const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = Math.floor(t%60), ms = Math.round((t%1)*1000);
   return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")},${String(ms).padStart(3,"0")}`;
 };
+
+/* 左右栏可拖动：①② 需要的宽度和 ③④ 不一样，让用户自己定，比例记在本地 */
+function initSplitter(){
+  const wrap = document.querySelector(".wrap"), sp = $("splitter");
+  if(!wrap || !sp) return;
+  const avail = ()=> Math.max(600, wrap.clientWidth - 52 - 28 - 10);  // padding + 2*gap + 手柄
+  const apply = r=>{
+    r = Math.max(.35, Math.min(.78, r));
+    wrap.style.setProperty("--lw", (r*2).toFixed(3)+"fr");
+    wrap.style.setProperty("--rw", ((1-r)*2).toFixed(3)+"fr");
+  };
+  try{
+    const r = +localStorage.getItem("aalts.studio.split");
+    if(r > 0) apply(r);
+  }catch(e){}
+  sp.addEventListener("pointerdown", e=>{
+    if(window.innerWidth <= 1040) return;
+    e.preventDefault();
+    try{ sp.setPointerCapture(e.pointerId); }catch(err){}
+    sp.classList.add("drag");
+    const left = wrap.children[0];
+    if(!left) return;
+    const x0 = e.clientX, w0 = left.getBoundingClientRect().width;
+    const move = ev=>{
+      const w = Math.max(360, Math.min(w0 + ev.clientX - x0, avail() - 310));
+      apply(w / avail());
+    };
+    const up = ev=>{
+      sp.classList.remove("drag");
+      try{ sp.releasePointerCapture(e.pointerId); }catch(err){}
+      sp.removeEventListener("pointermove", move);
+      sp.removeEventListener("pointerup", up);
+      try{ localStorage.setItem("aalts.studio.split", left.getBoundingClientRect().width / avail()); }catch(err){}
+    };
+    sp.addEventListener("pointermove", move);
+    sp.addEventListener("pointerup", up);
+  });
+}
 
 /* ============================ UI ============================ */
 /* ============================ 录音稿解析 ============================
@@ -587,16 +711,16 @@ const ROLES = [
 ];
 const ROLE_LABEL = {}; ROLES.forEach(r=>{ ROLE_LABEL[r.key] = r.label; });
 
-/* 推荐默认：中英各一套，尽量同源同区（zh-CN / en-US），换角色时音质不会突变 */
+/* 推荐默认：CreativeLearner 2026-12-12 指定（8 个角色中英音色互不重复） */
 const ROLE_DEFAULT = {
-  male:    { zh:"edge:zh-CN-YunyangNeural",   en:"edge:en-US-AndrewNeural" },
+  male:    { zh:"edge:zh-CN-YunyangNeural",   en:"edge:en-GB-RyanNeural" },
   female:  { zh:"edge:zh-CN-XiaoxiaoNeural",  en:"edge:en-US-AvaNeural" },
-  male1:   { zh:"edge:zh-CN-YunjianNeural",   en:"edge:en-US-BrianNeural" },
+  male1:   { zh:"edge:zh-CN-YunjianNeural",   en:"edge:en-US-EricNeural" },
   female1: { zh:"edge:zh-CN-XiaoyiNeural",    en:"edge:en-US-EmmaNeural" },
   male2:   { zh:"edge:zh-CN-YunxiNeural",     en:"edge:en-US-GuyNeural" },
   female2: { zh:"edge:zh-TW-HsiaoChenNeural", en:"edge:en-US-JennyNeural" },
-  male3:   { zh:"edge:zh-CN-YunxiaNeural",    en:"edge:en-US-ChristopherNeural" },
-  female3: { zh:"edge:zh-TW-HsiaoYuNeural",   en:"edge:en-US-AriaNeural" }
+  male3:   { zh:"edge:zh-CN-YunxiaNeural",    en:"edge:en-US-BrianMultilingualNeural" },
+  female3: { zh:"edge:zh-TW-HsiaoYuNeural",   en:"edge:en-US-AvaMultilingualNeural" }
 };
 
 const PAUSE_TAG = /[\[【]\s*停\s*顿\s*([0-9]+(?:\.[0-9]+)?)\s*(毫秒|ms|秒钟|秒|s|分钟|min)\s*[\]】]/gi;
@@ -690,26 +814,47 @@ function roleVoices(role){
   return Object.assign({}, ROLE_DEFAULT[role] || {}, (state.roleMap || {})[role] || {});
 }
 
-function voiceForRole(role, text, baseId){
-  if(!role) return baseId;
-  const lang = /[\u4e00-\u9fff]/.test(text) ? "zh" : "en";
-  const want = roleVoices(role)[lang];
-  if(want && state.voices.some(v => v.id === want)) return want;
+/* 段落语种：中文 / 英文 / 中英混合。只按字面判断，不依赖外部库。 */
+function textLang(text){
+  const zh = /[\u4e00-\u9fff]/.test(text || "");
+  const en = /[A-Za-z]{2,}/.test(text || "");
+  return zh && en ? "mix" : zh ? "zh" : en ? "en" : "";
+}
+const LANG_LABEL = { zh:"中文", en:"英文", mix:"中英混合" };
 
-  // 兜底：定制的音色在当前引擎里不存在（换机器 / 语音被移除）→ 按性别挑
-  const base = state.voices.find(v => v.id === baseId) || state.voices[0];
-  const engine = base ? base.engine : "edge";
-  const sex = /^female/.test(role) ? "female" : "male";
-  for(const re of VOICE_PREF[lang][sex]){
-    const hit = state.voices.find(v => v.engine === engine && voiceLang(v) === lang && re.test(v.name));
-    if(hit) return hit.id;
+function voiceForRole(role, text, baseId){
+  if(role){
+    // 角色表只有中/英两栏：混合句按「句中是否有汉字」取其中一栏，保证一人一声
+    const lang = /[\u4e00-\u9fff]/.test(text) ? "zh" : "en";
+    const want = roleVoices(role)[lang];
+    if(want && state.voices.some(v => v.id === want)) return want;
+
+    // 兜底：定制音色在当前引擎不存在（换机器 / 语音被移除）→ 按性别挑
+    const base = state.voices.find(v => v.id === baseId) || state.voices[0];
+    const engine = base ? base.engine : "edge";
+    const sex = /^female/.test(role) ? "female" : "male";
+    for(const re of VOICE_PREF[lang][sex]){
+      const hit = state.voices.find(v => v.engine === engine && voiceLang(v) === lang && re.test(v.name));
+      if(hit) return hit.id;
+    }
+    return baseId;
   }
-  return baseId;   // 再兜底：沿用面板音色
+  // 无角色标记：按整句语种自动选（混排句走 Ava Multilingual）
+  const lang = textLang(text);
+  const want = lang && state.langVoice[lang];
+  if(want && state.voices.some(v => v.id === want)) return want;
+  return baseId;
 }
 
 function segParams(it, baseP){
   const voice = voiceForRole(it.role, it.text, baseP.voice);
   return voice === baseP.voice ? baseP : Object.assign({}, baseP, { voice: voice });
+}
+
+function voiceLabel(id){
+  const v = state.voices.find(x=>x.id===id);
+  if(!v) return id ? "当前音色" : "面板音色";
+  return shortVoiceName(v);
 }
 
 function renderSents(){
@@ -726,17 +871,36 @@ function renderSents(){
     const roleBadge = it.role
       ? `<span class="tag role ${/^female/.test(it.role)?"f":""}">${ROLE_LABEL[it.role] || it.role}</span>` : "";
     const pauseBadge = it.pauseMs ? `<span class="tag pause">停 ${(it.pauseMs/1000).toFixed(it.pauseMs%1000?1:0)}s</span>` : "";
-    row.innerHTML = `<span class="n">${i+1}</span>${roleBadge}<span class="txt"></span>${pauseBadge}<button class="bt" title="试听">▶</button>`;
+    const par = segParams(it, params());
+    const lang = textLang(it.text);
+    const voiceBadge = it.text
+      ? `<span class="tag voice" title="当前音色：${voiceLabel(par.voice)}${lang ? "（"+LANG_LABEL[lang]+"）" : ""}">${voiceLabel(par.voice)}</span>` : "";
+    row.innerHTML = `<span class="n">${i+1}</span>${roleBadge}${voiceBadge}<span class="txt"></span>${pauseBadge}<button class="bt" title="试听">▶</button>`;
     row.querySelector(".txt").textContent = it.text || "（静音）";
     row.querySelector(".bt").onclick = async ()=>{
       stopAll();
-      try{
-        if(!it.text) return;
-        state.playing = true; markSent(i);
-        await playText(it.text, segParams(it, params()));
-        state.playing = false;
-        document.querySelectorAll(".sent.play").forEach(n=>n.classList.remove("play"));
-      }catch(e){ toast("失败："+e.message); state.playing=false; }
+      if(!it.text) return;
+      const g = state.gen;                       // 代次令牌：点别的句子/停止后立即失效
+      const follow = !!($("follow") && $("follow").checked);
+      const base = params();
+      let idx = i;
+      do{
+        const cur = list[idx];
+        if(!cur || !cur.text) break;
+        state.playing = true; markSent(idx);
+        $("status").textContent = `试听 ${idx+1}/${list.length}` + (follow ? "（连读中）" : "");
+        try{ await playText(cur.text, segParams(cur, base)); }
+        catch(e){ toast("失败："+e.message); break; }
+        if(!follow || g !== state.gen || state.stopFlag) break;
+        let j = idx + 1, wait = cur.pauseMs || +$("gap").value;
+        while(j < list.length && !list[j].text){ wait += list[j].pauseMs; j++; }
+        if(j >= list.length) break;
+        idx = j;
+        if(wait) await sleep(wait);
+        if(g !== state.gen) break;
+      }while(true);
+      state.playing = false;
+      document.querySelectorAll(".sent.play").forEach(n=>n.classList.remove("play"));
     };
     box.appendChild(row);
   });
@@ -788,10 +952,25 @@ async function loadVoices(){
     const saved = JSON.parse(localStorage.getItem("aalts.studio")||"{}");
     if(saved.voice && state.voices.some(v=>v.id===saved.voice)) sel.value = saved.voice;
 
+    /* 无角色时按语种自动选：中文 / 英文 / 中英混合 */
+    [["voiceZh","zh", v=>voiceLang(v)==="zh"],
+     ["voiceEn","en", v=>voiceLang(v)==="en"],
+     ["voiceMix","mix", v=>/multilingual/i.test(v.name||"")]].forEach(cfg=>{
+       const id=cfg[0], key=cfg[1], s=$(id);
+       if(!s) return;
+       const list = state.voices.filter(cfg[2]);
+       const cur = list.some(v=>v.id===state.langVoice[key]) ? state.langVoice[key] : (list[0]&&list[0].id);
+       fillVoiceSelect(s, list, cur, false);
+       state.langVoice[key] = s.value;
+       s.onchange = ()=>{ state.langVoice[key]=s.value; save(); renderSents(); };
+     });
+
     $("engInfo").innerHTML = (j.engines||[]).filter(e=>e.ok).map(e=>
       `<span class="pill" title="${e.note}"><span class="dot ${e.ok?"ok":"err"}"></span>${e.id} · ${e.count} 语音</span>`
     ).join(" ");
     $("status").textContent = "就绪 · 中英/多语 " + state.voices.length + " 个语音（已从 " + all.length + " 中筛选）";
+    /* URL 带稿导入发生在语音表加载之前，那时徽章拿不到音色名 —— 这里补刷一次 */
+    renderSents();
   }catch(e){
     $("status").textContent = "连不上 TTS 服务：" + e.message;
     $("engInfo").innerHTML = '<span class="pill"><span class="dot err"></span>服务未启动</span>';
@@ -802,15 +981,23 @@ async function loadVoices(){
 /* 在光标处插入；有选区则替换选区。插入后光标停在标记之后，并立即刷新分句预览。 */
 function insertAtCursor(snippet, before, after){
   const ta = $("text");
+  /* 记住页面与输入框的滚动位置：聚焦 + setSelectionRange 会把长文稿自动滚到底，
+     每插一个标记就跳一次，非常烦。恢复这两个位置即可，光标仍留在插入点之后。 */
+  const pageY = window.scrollY || window.pageYOffset || 0;
+  const taTop = ta.scrollTop;
   const s = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
   const e = ta.selectionEnd == null ? s : ta.selectionEnd;
   const pre = before || "", post = after || "";
   const val = ta.value;
   ta.value = val.slice(0, s) + pre + snippet + post + val.slice(e);
   const pos = s + pre.length + snippet.length;
-  ta.focus();
-  try{ ta.setSelectionRange(pos, pos); }catch(err){}
+  try{
+    ta.focus({ preventScroll:true });
+    ta.setSelectionRange(pos, pos);
+    ta.scrollTop = taTop;
+  }catch(err){ ta.focus(); }
   renderSents(); save();
+  requestAnimationFrame(()=>window.scrollTo(0, pageY));
 }
 function fmtSec(n){
   const v = Math.round(Number(n) * 10) / 10;
@@ -925,6 +1112,12 @@ const SAMPLE =
 "[男1] That's terrible. Scientists say even one bad night can cut your memory performance by a quarter.[停顿10秒]";
 
 
+function refreshVersion(){
+  fetch(api("/version")).then(r=>r.json()).then(j=>{
+    if(j && j.version){ $("cornerVer").textContent = "Powered by CreativeLearner · v" + j.version; }
+  }).catch(()=>{});
+}
+
 function init(){
   load();
   importFromUrl();
@@ -943,6 +1136,20 @@ function init(){
     $("status").textContent = state.roleOn ? "角色朗读已开启（8 角色按定制音色配音）" : "角色朗读已关闭（全部用面板音色）";
   });
   $("btnRoleCfg").onclick = openRoleModal;
+
+  /* 语速/语调/音量旁的「默认值」 */
+  document.querySelectorAll("[data-def]").forEach(b=>{
+    b.onclick = ()=>{
+      const key = b.dataset.def;
+      const v = { rate:"1", pitch:"0", vol:"1" }[key];
+      if(v == null) return;
+      $(key).value = v;
+      $(key).dispatchEvent(new Event("input"));
+      toast("已恢复默认值：" + (key==="rate" ? "1.00×" : key==="pitch" ? "0 半音" : "100%"));
+    };
+  });
+  $("btnMp3").onclick = exportMp3;
+  initSplitter();
   $("roleClose").onclick = closeRoleModal;
   $("roleDone").onclick = closeRoleModal;
   $("roleMask").addEventListener("click", e=>{ if(e.target === $("roleMask")) closeRoleModal(); });
@@ -987,11 +1194,13 @@ function init(){
     const bm = "javascript:(function(){var s=document.createElement('script');s.src='"+api("/bridge.js")+"&t='+Date.now();document.body.appendChild(s);})();";
     navigator.clipboard.writeText(bm).then(()=>toast("书签代码已复制：新建书签→地址粘贴→在 AALTS 页点它"));
   };
+  refreshVersion();
   renderSents();
   loadVoices();
   if(!$("text").value){ $("text").value = SAMPLE; renderSents(); }
 }
 init();
 </script>
+<div class="corner" id="cornerVer">Powered by CreativeLearner · v12.12</div>
 </body>
 </html>
