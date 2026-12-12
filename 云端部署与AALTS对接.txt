@@ -1,0 +1,39 @@
+AALTS 接入云端配音工作台（2026-12-12 部署）
+=================================================
+
+云端地址（分享链接，务必带 sharecode）
+  https://aalts-tts-studio.app.workbuddy.host/?sharecode=XMLV46MOHT
+
+一、用在你的 AALTS 页面（https://creativelearn.netlify.app/app/aalts/）
+  在页面 <body> 末尾加一行，或者存成书签脚本点一下：
+
+  <script src="https://aalts-tts-studio.app.workbuddy.host/bridge.js?sharecode=XMLV46MOHT"></script>
+
+  注意：sharecode 必须跟着 bridge.js 的地址一起写。
+  云端网关要求每个请求带验证券，跨域时浏览器不会自动带 cookie，
+  桥脚本会从自己的 src 上取 sharecode 再拼到 /tts、/voices、/export/zip 后面。
+  漏了 sharecode → 接口会返回一个「链接不完整」的 HTML 页面，而不是音频。
+
+二、直接打开控制台用（不用装任何东西）
+  https://aalts-tts-studio.app.workbuddy.host/?sharecode=XMLV46MOHT
+  粘录音稿 → 调速/调音/停顿/8 角色 → 导出 WAV 或配音包 ZIP。
+
+三、云端与本地版的差别
+  云端（Linux 容器）：只有 Edge 在线神经语音 315 个音色；没有 Windows SAPI，
+                      所以 NaturalVoiceSAPIAdapter 那 27 个 SAPI 音色只在本地可用。
+  本地（127.0.0.1:8765）：Edge 315 + SAPI 27，双引擎。
+  两边都能：语速 0.3–3.0、音调 -8~+8 半音、停顿、8 角色、导出 WAV / ZIP / SRT。
+
+四、云端能导出什么
+  - 导出 WAV：浏览器本地渲染，24kHz 单声道 16bit，带精确停顿。
+  - 导出配音包 ZIP：服务器并发合成（6 段约 3 秒），含 seg_*.mp3 + plan.json
+    + subtitles.srt + script.txt。plan.json 是逐段时间轴，可直接对轴做字幕/剪辑。
+  - 逐句语音可自选不同音色，8 个角色各走各的声音。
+
+五、自检
+  https://aalts-tts-studio.app.workbuddy.host/debug/net?sharecode=XMLV46MOHT
+  返回 tcp 连接微软语音服务的耗时 + 一次真实合成结果，说明云端出网是否正常。
+
+六、失效处理
+  分享链接被下线或换码后，bridge.js 地址里的 sharecode 要同步换。
+  重新发布在：WorkBuddy 客户端 → 设置 → 数据管理 → 应用。

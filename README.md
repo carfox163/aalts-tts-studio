@@ -203,3 +203,70 @@ AALTS-TTS-Studio/
 **导出的 WAV 没有声音/时长不对**：检查浏览器是否允许 Web Audio 自动播放；Edge 首次需在页面上有一次点击（AALTS 的播放按钮本身就是点击）。
 
 **想给别的软件（朗读女等）用**：它们走 SAPI 通道，直接用 `NaturalVoiceSAPIAdapter` 即可，本服务不参与；本服务的价值在浏览器端和批量导出。
+
+---
+
+## 9. 云端部署（Render 免费档，给 Netlify 门面调用）
+
+本地版依赖 Windows SAPI；云端（Linux）只有 **Edge 引擎**可用，SAPI 会自动降级为不可用。后端已适配云端：自动读平台注入的 `PORT`、绑定 `0.0.0.0`、固定端口不跳号、缓存/调试目录回退系统临时目录。
+
+### 部署步骤（Render 网页）
+1. 登录 <https://dashboard.render.com/> → **New Web Service**；
+2. 连接 GitHub 账号，选仓库 `carfox163/aalts-tts-studio`（公开仓库）；
+3. Render 自动识别 Python：`Build Command` = `pip install -r requirements.txt`，`Start Command` = `python server.py --no-browser`（仓库内 `render.yaml` 已声明，可自动填入）；
+4. 计算方案选 **Free**（0.1 CPU / 512MB，750 实例小时/月，无需信用卡）；
+5. 部署完成得到公网地址 `https://<service>.onrender.com`。
+
+### 免费档限制（实测口径）
+- **15 分钟无流量休眠**，下次请求冷启动约 1 分钟；
+- **临时文件系统**：重启/重部署后本地缓存丢失（不影响合成，只是首次重新合成）；
+- 单实例、无持久磁盘、无 SSH；出站带宽 100GB/月、构建 500 分钟/月；
+- 服务主动发起外部 API 调用流量过高可能被暂停；
+- 云端无 SAPI，音色下拉只列 Edge 语音（约 315 个）。
+
+### 环境变量（一般无需手填）
+| 变量 | 作用 | 默认 |
+|---|---|---|
+| `PORT` | 平台注入，服务绑定该端口 | Render 自动 |
+| `AALTS_TTS_CACHE` | 缓存目录，不可写时回退临时目录 | `cache/` |
+| `AALTS_TTS_DEBUG` | 调试落盘目录 | `debug/` |
+
+### 对接 Netlify 门面
+前端脚本（`tts-studio.js`）通过 `window.AALTS_TTS_BASE` 覆盖后端地址；把门面里的本地 `127.0.0.1:8765` 指向云端 `.onrender.com` 即可，本地服务保留兜底。
+
+---
+
+## 9. 云端部署（在线可用，不用开电脑）
+
+已部署：**https://aalts-tts-studio.app.workbuddy.host/?sharecode=XMLV46MOHT**
+
+云端版就是把同一个 `server.py` 塞进 Linux 容器跑，**代码零分支**，靠环境变量切换行为：
+
+| 环境变量 | 作用 |
+|---|---|
+| `PORT` | 平台注入。一旦存在 → 自动 `bind 0.0.0.0`、端口**严格不跳号**（跳号会被反向代理打 502） |
+| `AALTS_TTS_HOST` | 手动指定监听地址（覆盖上面的自动判断） |
+| `AALTS_TTS_CACHE` | 缓存目录。不可写时自动退到 `/tmp/aalts-tts/cache` |
+| `AALTS_TTS_DEBUG` | 诊断落盘目录，同上 |
+
+本地照旧：不设任何变量 → `127.0.0.1:8765`，端口被占自动 +1，还会帮你开浏览器。
+
+**云端与本地唯一实质差别**：Linux 没有 WINE/COM，`sapi` 引擎自动 `ok=false` 并被前端隐藏，只剩 Edge 315 个音色。
+NaturalVoiceSAPIAdapter 的 27 个 SAPI 音色只在 Windows 本机可用。
+
+**分享链接的 sharecode 必须逐请求携带**：平台网关要求每个请求带验证券，跨域时浏览器不会自动带 cookie。
+`bridge.js` 会从自己的 `src` 里读 `?sharecode=`，再拼到 `/tts`、`/voices`、`/export/zip` 后面，所以注入时这样写：
+
+```html
+<script src="https://aalts-tts-studio.app.workbuddy.host/bridge.js?sharecode=XMLV46MOHT"></script>
+```
+
+漏了 sharecode，接口会返回一个「链接不完整」的 HTML 页面（不是音频），这是最容易踩的坑。
+
+**Docker 自建**：仓库内有 `Dockerfile` 与 `requirements.txt`（只依赖 `edge-tts`，无 GPU、无系统包），
+`docker build -t aalts-tts . && docker run -p 7860:7860 aalts-tts` 即可，Hugging Face Spaces / Render / Fly.io 通用。
+
+**并发导出**：`/export/zip` 改成 4 线程并发预合成（Edge 无锁、SAPI 仍串行），
+6 段从 14.3s 降到 3.2s，避免撞反向代理超时。
+
+**云端自检**：`GET /debug/net` → 返回连微软语音服务的 TCP 耗时 + 一次真实合成结果。
