@@ -49,6 +49,10 @@
   button.ghost{background:transparent}
   button:disabled{opacity:.5;cursor:not-allowed}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .param3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  label.f.p-lab{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:11px;margin-bottom:6px}
+  .p-lab .val{min-width:0;font-size:11px;margin-left:auto}
+  .p-lab .mini-btn{padding:0;font-size:10px}
   .pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--sub);border:1px solid var(--line);
     border-radius:999px;padding:3px 10px}
   .dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
@@ -214,24 +218,26 @@
         </div>
         <div style="margin-top:8px"><label class="mini">中英混合段落</label><select id="voiceMix"></select></div>
         <div class="mini" style="margin-top:7px;color:var(--dim);line-height:1.5">
-          默认：中文 Yunyang · 英文 Ryan · 混合 Ava Multilingual。<br>每句实际使用的音色显示在分句预览里。
+          默认：中文 Yunyang · 英文 Ryan · 混合 Yunyang。<br>混合段落可选全部 Multilingual 与中文语音，每句实际音色显示在分句预览里。
         </div>
       </div>
       <div style="margin-bottom:12px">
         <label class="f">引擎 / 音色（兜底音色）</label>
         <select id="voice"></select>
       </div>
-      <div style="margin-bottom:12px">
-        <label class="f">语速 <button class="mini-btn" data-def="rate" style="float:right" title="恢复默认值">默认值</button><span id="rateV" class="val" style="float:right;margin-right:4px">1.00×</span></label>
-        <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1">
-      </div>
-      <div style="margin-bottom:12px">
-        <label class="f">音调（半音）<button class="mini-btn" data-def="pitch" style="float:right" title="恢复默认值">默认值</button><span id="pitchV" class="val" style="float:right;margin-right:4px">0</span></label>
-        <input type="range" id="pitch" min="-6" max="6" step="0.5" value="0">
-      </div>
-      <div style="margin-bottom:12px">
-        <label class="f">音量 <button class="mini-btn" data-def="vol" style="float:right" title="恢复默认值">默认值</button><span id="volV" class="val" style="float:right;margin-right:4px">100%</span></label>
-        <input type="range" id="vol" min="0.2" max="1" step="0.05" value="1">
+      <div class="param3" style="margin-bottom:12px">
+        <div>
+          <label class="f p-lab">语速 <span id="rateV" class="val">1.00×</span><button class="mini-btn" data-def="rate" title="恢复默认值">默认</button></label>
+          <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1">
+        </div>
+        <div>
+          <label class="f p-lab">音调 <span id="pitchV" class="val">0</span><button class="mini-btn" data-def="pitch" title="恢复默认值">默认</button></label>
+          <input type="range" id="pitch" min="-6" max="6" step="0.5" value="0">
+        </div>
+        <div>
+          <label class="f p-lab">音量 <span id="volV" class="val">100%</span><button class="mini-btn" data-def="vol" title="恢复默认值">默认</button></label>
+          <input type="range" id="vol" min="0.2" max="1" step="0.05" value="1">
+        </div>
       </div>
       <div class="grid2">
         <div>
@@ -307,14 +313,14 @@ const BASE = (window.AALTS_TTS_BASE || location.origin).replace(/\/+$/, "");
 /* 云端分享链接（*.app.workbuddy.host）要求每个请求都带 sharecode，否则网关返回「链接不完整」 */
 const SHARE = (function(){ try { return new URLSearchParams(location.search).get("sharecode") || ""; } catch(e){ return ""; } })();
 function api(path){ return BASE + path + (SHARE ? (path.indexOf("?")>=0?"&":"?") + "sharecode=" + encodeURIComponent(SHARE) : ""); }
-/* 无角色标记时的按语种默认音色：中文 Yunyang / 英文 Ryan / 中英混合 Ava Multilingual */
+/* 无角色标记时的按语种默认音色：中文 Yunyang / 英文 Ryan / 中英混合 Yunyang */
 const LANG_VOICE_DEFAULT = {
   zh:  "edge:zh-CN-YunyangNeural",
   en:  "edge:en-GB-RyanNeural",
-  mix: "edge:en-US-AvaMultilingualNeural"
+  mix: "edge:zh-CN-YunyangNeural"
 };
 const state = { voices: [], cur: null, ctx: null, playing: false, stopFlag: false,
-                roleOn: true, roleMap: {}, roleMapV: 2, gen: 0,
+                roleOn: true, roleMap: {}, roleMapV: 2, gen: 0, langVoiceV: 2,
                 langVoice: Object.assign({}, LANG_VOICE_DEFAULT) };
 
 function toast(msg){
@@ -326,7 +332,7 @@ function save(){
     text:$("text").value, voice:$("voice").value, rate:$("rate").value,
     pitch:$("pitch").value, vol:$("vol").value, gap:$("gap").value,
     roleOn:$("roleOn").checked, roleMap:state.roleMap, roleMapV:state.roleMapV,
-    langVoice:state.langVoice
+    langVoice:state.langVoice, langVoiceV:state.langVoiceV
   })); }catch(e){}
 }
 function load(){
@@ -340,7 +346,8 @@ function load(){
     if(typeof s.roleOn === "boolean"){ $("roleOn").checked = s.roleOn; state.roleOn = s.roleOn; }
     /* 2026-12-12 换了 8 角色推荐音色；旧定制表不继承，否则弹窗仍显示旧值 */
     if(s.roleMapV === state.roleMapV && s.roleMap && typeof s.roleMap === "object") state.roleMap = s.roleMap;
-    if(s.langVoice) Object.assign(state.langVoice, LANG_VOICE_DEFAULT, s.langVoice);
+    /* 2026-12-12 混合段落默认改 Yunyang；旧 langVoice 表不继承 */
+    if(s.langVoiceV === state.langVoiceV && s.langVoice) Object.assign(state.langVoice, LANG_VOICE_DEFAULT, s.langVoice);
   }catch(e){}
 }
 
@@ -839,7 +846,7 @@ function voiceForRole(role, text, baseId){
     }
     return baseId;
   }
-  // 无角色标记：按整句语种自动选（混排句走 Ava Multilingual）
+  // 无角色标记：按整句语种自动选（混排句走混合音色，默认 Yunyang）
   const lang = textLang(text);
   const want = lang && state.langVoice[lang];
   if(want && state.voices.some(v => v.id === want)) return want;
@@ -952,13 +959,19 @@ async function loadVoices(){
     const saved = JSON.parse(localStorage.getItem("aalts.studio")||"{}");
     if(saved.voice && state.voices.some(v=>v.id===saved.voice)) sel.value = saved.voice;
 
-    /* 无角色时按语种自动选：中文 / 英文 / 中英混合 */
+    /* 无角色时按语种自动选：中文 / 英文 / 中英混合
+       混合段落候选 = 所有 Multilingual 语音（排前面） + 中文神经语音（Xiaoxiao/Yunyang 等也能读中英混排） */
     [["voiceZh","zh", v=>voiceLang(v)==="zh"],
      ["voiceEn","en", v=>voiceLang(v)==="en"],
-     ["voiceMix","mix", v=>/multilingual/i.test(v.name||"")]].forEach(cfg=>{
+     ["voiceMix","mix", v=>/multilingual/i.test(v.name||"") || voiceLang(v)==="zh"]].forEach(cfg=>{
        const id=cfg[0], key=cfg[1], s=$(id);
        if(!s) return;
-       const list = state.voices.filter(cfg[2]);
+       let list = state.voices.filter(cfg[2]);
+       if(key === "mix"){
+         // Multilingual 优先，中文语音随后；同组内保持原有顺序
+         const rank = v => /multilingual/i.test(v.name||"") ? 0 : 1;
+         list = list.slice().sort((a,b)=> rank(a) - rank(b));
+       }
        const cur = list.some(v=>v.id===state.langVoice[key]) ? state.langVoice[key] : (list[0]&&list[0].id);
        fillVoiceSelect(s, list, cur, false);
        state.langVoice[key] = s.value;
