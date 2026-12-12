@@ -1,0 +1,3 @@
+# 云端部署只需这一个依赖（纯 Python，无需 GPU / 无需系统包）
+# Windows 本地想用 SAPI 引擎时，再额外装：pip install pywin32
+edge-tts>=7.0.0

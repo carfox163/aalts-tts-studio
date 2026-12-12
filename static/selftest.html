@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>WAV 导出自检</title>
+<style>
+body{font:14px/1.6 -apple-system,"Segoe UI",sans-serif;margin:24px;background:#f6f7f9;color:#101828}
+h1{font-size:18px}
+pre{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:14px;white-space:pre-wrap;word-break:break-all}
+.ok{color:#12b76a}.bad{color:#f04438}
+button{padding:8px 16px;border:1px solid #155eef;background:#155eef;color:#fff;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>WAV 导出自检（与 index.html 同一套编码逻辑）</h1>
+<button id="go">开始自检</button>
+<pre id="out">点「开始自检」…</pre>
+<script>
+const BASE = (window.AALTS_TTS_BASE || location.origin).replace(/\/+$/, "");
+const SHARE = (function(){try{return new URLSearchParams(location.search).get("sharecode")||"";}catch(e){return "";}})();
+function api(p){return BASE + p + (SHARE ? (p.indexOf("?")>=0?"&":"?")+"sharecode="+encodeURIComponent(SHARE) : "");}
+const out = document.getElementById("out");
+const say = (s) => { out.textContent += s + "\n"; };
+const clr = (s, k) => `<span class="${k}">${s}</span>`;
+
+/* —— 与 index.html 完全一致的编码函数 —— */
+function encodeWav(channels, sampleRate){
+  const len = channels[0].length;
+  const buf = new ArrayBuffer(44 + len*2*channels.length);
+  const v = new DataView(buf);
+  const str = (o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+  str(0,"RIFF"); v.setUint32(4, 36+len*2*channels.length, true); str(8,"WAVE");
+  str(12,"fmt "); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22, channels.length, true); v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate*2*channels.length, true);
+  v.setUint16(32, 2*channels.length, true); v.setUint16(34, 16, true);
+  str(36,"data"); v.setUint32(40, len*2*channels.length, true);
+  let off = 44;
+  for(let i=0;i<len;i++) for(let c=0;c<channels.length;c++){
+    let s = Math.max(-1, Math.min(1, channels[c][i]));
+    v.setInt16(off, s<0 ? s*0x8000 : s*0x7fff, true); off += 2;
+  }
+  return buf;
+}
+function parseWav(buf){
+  const v = new DataView(buf);
+  const tag = (o,n)=>{ let s=""; for(let i=0;i<n;i++) s+=String.fromCharCode(v.getUint8(o+i)); return s; };
+  return {
+    riff: tag(0,4), riffSize: v.getUint32(4,true), wave: tag(8,4),
+    fmt: tag(12,4), fmtSize: v.getUint32(16,true),
+    audioFormat: v.getUint16(20,true), channels: v.getUint16(22,true),
+    sampleRate: v.getUint32(24,true), byteRate: v.getUint32(28,true),
+    blockAlign: v.getUint16(32,true), bits: v.getUint16(34,true),
+    dataTag: tag(36,4), dataSize: v.getUint32(40,true),
+    totalBytes: buf.byteLength
+  };
+}
+
+const TXT = "Last night I could not fall asleep because of the noise outside. 我家楼下在修路，一直响到凌晨两点。Scientists say even one bad night can cut memory by a quarter.";
+function splitSentences(t){
+  return t.split(/(?<=[.!?。！？；;])\s*/).map(s=>s.trim()).filter(Boolean);
+}
+
+document.getElementById("go").onclick = async () => {
+  out.textContent = "";
+  const t0 = performance.now();
+  try{
+    const list = splitSentences(TXT);
+    say("分句 " + list.length + " 句");
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const parts = [];
+    for(const s of list){
+      const r = await fetch(api("/tts"), {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({text:s, voice:"edge:zh-CN-YunyangNeural", rate:1, pitch:0, volume:1})});
+      if(!r.ok) throw new Error("合成失败 HTTP "+r.status);
+      const ab = await r.arrayBuffer();
+      const d = await ctx.decodeAudioData(ab.slice(0));
+      say("  · 解码句 " + (parts.length+1) + " → " + d.sampleRate + "Hz / " + d.numberOfChannels + "ch / " + d.duration.toFixed(2) + "s");
+      parts.push(d);
+    }
+    const sr = parts[0].sampleRate, chs = parts[0].numberOfChannels;
+    const gapFrames = Math.round(sr*400/1000);
+    const total = parts.reduce((a,b)=>a+b.length,0) + gapFrames*(parts.length-1);
+    const off = new OfflineAudioContext(chs, total, sr);
+    let cur = 0;
+    parts.forEach((ab,i)=>{
+      const src = off.createBufferSource(); src.buffer = ab; src.connect(off.destination);
+      src.start(cur/sr); cur += ab.length; if(i!==parts.length-1) cur += gapFrames;
+    });
+    const rendered = await off.startRendering();
+    say("离线渲染 → " + rendered.sampleRate + "Hz / " + rendered.numberOfChannels + "ch / " + rendered.duration.toFixed(2) + "s");
+
+    const arr = [];
+    for(let c=0;c<rendered.numberOfChannels;c++) arr.push(rendered.getChannelData(c));
+    const buf = encodeWav(arr, rendered.sampleRate);
+    say("encodeWav → " + buf.byteLength + " 字节，耗时 " + Math.round(performance.now()-t0) + "ms");
+
+    const h = parseWav(buf);
+    say("头部解析: " + JSON.stringify(h));
+    const expected = 44 + Math.round(rendered.duration*sr)*2*chs;
+    say("头部自校: " + clr(h.riff==="RIFF"&&h.wave==="WAVE"&&h.fmt==="fmt "&&h.dataTag==="data" ? "✅ 标签正确" : "❌ 标签错误",
+        h.riff==="RIFF"&&h.wave==="WAVE" ? "ok":"bad"));
+    say("  RIFF 大小: " + h.riffSize + "（应 " + (buf.byteLength-8) + "）" + (h.riffSize===buf.byteLength-8?" ✅":" ❌"));
+    say("  data 大小: " + h.dataSize + "（应 " + (buf.byteLength-44) + "）" + (h.dataSize===buf.byteLength-44?" ✅":" ❌"));
+    say("  字节率: " + h.byteRate + "（应 " + (sr*2*chs) + "）" + (h.byteRate===sr*2*chs?" ✅":" ❌"));
+
+    // 反向解码：浏览器能不能读回自己的 WAV
+    let back = null;
+    try{
+      back = await ctx.decodeAudioData(buf.slice(0));
+      say("浏览器回读: " + clr("✅ 可解析 " + back.duration.toFixed(2) + "s", "ok"));
+    }catch(e){
+      say("浏览器回读: " + clr("❌ " + e.message, "bad"));
+    }
+    // 峰值电平
+    let peak = 0;
+    for(let c=0;c<arr.length;c++){ const d=arr[c]; for(let i=0;i<d.length;i+=17) peak = Math.max(peak, Math.abs(d[i])); }
+    say("峰值电平: " + peak.toFixed(3) + (peak>0.05?" ✅ 有声音":" ❌ 近乎静音"));
+
+    // 落盘给 ffprobe 验
+    const r2 = await fetch(api("/debug/save?name=selftest.wav"), {method:"POST", headers:{"Content-Type":"application/octet-stream"}, body: new Blob([buf])});
+    say("落盘: " + JSON.stringify(await r2.json()));
+
+    // 同时试 a.click() 下载（验证下载通道）
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([buf], {type:"audio/wav"}));
+    a.download = "selftest_click.wav";
+    document.body.appendChild(a); a.click();
+    say("a.click() 已触发（若无实体文件说明下载被拦）");
+  }catch(e){
+    say(clr("❌ 异常: " + e.message + "\n" + e.stack, "bad"));
+  }
+};
+</script>
+</body>
+</html>

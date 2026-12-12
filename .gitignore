@@ -1,0 +1,16 @@
+# Python 运行时
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 合成缓存与调试落盘（云端回退到系统临时目录，不入库）
+cache/
+debug/
+
+# 本地环境
+.env
+*.log
+v2out.txt
+v2err.txt

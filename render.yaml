@@ -1,0 +1,12 @@
+# Render Blueprint —— Python Web Service（免费档）
+# 平台会自动注入 PORT；server.py 读取后绑定 0.0.0.0 并固定端口不跳号。
+services:
+  - type: web
+    name: aalts-tts-studio
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py --no-browser
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"

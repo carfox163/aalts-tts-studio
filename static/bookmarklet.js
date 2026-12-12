@@ -1,0 +1,1 @@
+javascript:(function(){var s=document.createElement('script');s.src=location.protocol==='https:'?'http://127.0.0.1:8765/bridge.js':'http://127.0.0.1:8765/bridge.js?'+Date.now();document.body.appendChild(s);})();

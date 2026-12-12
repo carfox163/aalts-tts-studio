@@ -1,0 +1,17 @@
+⑤ 接到 AALTS 在线工具
+打开 https://creativelearn.netlify.app/app/aalts/ 后，任选其一：
+1. 书签脚本：新建书签，地址填下面代码，点一下就注入；
+2. 改一行源码：在页面 <head> 里加同一条 script；
+3. 注入成功后右下角会出现「AALTS TTS 桥」小面板，音色/语速/导出都在那儿。
+<script src="http://127.0.0.1:8765/bridge.js"></script>
+
+书签代码复制：新建书签→地址粘贴→在AALTS页点它
+javascript:(function(){var s=document.createElement('script');s.src='http://127.0.0.1:8765/bridge.js?'+Date.now();document.body.appendChild(s);})();
+
+你去对接 AALTS 时记两点
+注入一行就够（本地测试页/书签脚本都行）：
+html
+
+<script src="http://127.0.0.1:8765/static/aalts-bridge.js"></script>
+注意必须写绝对地址，别用 /static/...，否则线上页面会去 creativelearn.netlify.app 找这个文件。
+页面必须是 https + localhost 混用，服务端已带 Access-Control-Allow-Private-Network，Edge 里正常；Chrome 若弹「私有网络访问」提示要允许。
