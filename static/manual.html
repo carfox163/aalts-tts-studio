@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreativeLearner TTS 在线配音坊 · 使用说明书</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --line:#e4e7ec; --ink:#101828; --sub:#475467; --dim:#98a2b3;
+    --brand:#155eef; --ok:#12b76a; --warn:#f79009;
+    --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0b0d12; --card:#141821; --line:#252b38; --ink:#f2f4f7; --sub:#98a2b3; --dim:#667085;
+           --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  a{color:var(--brand);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .top{background:var(--card);border-bottom:1px solid var(--line);padding:18px 26px;display:flex;align-items:center;gap:16px}
+  .top img{height:58px;width:auto;border-radius:10px;background:#fff;padding:4px;box-shadow:var(--shadow)}
+  .top h1{margin:0;font-size:19px}
+  .top .s{color:var(--sub);font-size:12.5px;margin-top:3px}
+  .layout{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;padding:24px 26px 60px;align-items:start}
+  nav{position:sticky;top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow)}
+  nav .t{font-size:11.5px;color:var(--dim);letter-spacing:.5px;padding:4px 8px 8px}
+  nav a{display:block;font-size:13px;color:var(--sub);padding:7px 9px;border-radius:8px}
+  nav a:hover{background:rgba(21,94,239,.07);color:var(--brand);text-decoration:none}
+  main{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 30px;box-shadow:var(--shadow)}
+  main section{scroll-margin-top:16px;padding-bottom:26px;margin-bottom:26px;border-bottom:1px solid var(--line)}
+  main section:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  h2{font-size:17px;margin:0 0 12px}
+  h3{font-size:14px;margin:20px 0 8px;color:var(--sub)}
+  p{margin:8px 0}
+  .lead{color:var(--sub);font-size:13.5px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:14px}
+  .tile{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .tile b{display:block;font-size:13.5px;margin-bottom:4px}
+  .tile span{font-size:12.5px;color:var(--sub)}
+  ol,ul{margin:8px 0;padding-left:22px}
+  li{margin:5px 0}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);font-weight:500;font-size:12px;background:rgba(21,94,239,.04)}
+  code{font:12.5px/1.5 ui-monospace,Consolas,monospace;background:rgba(21,94,239,.07);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--brand)}
+  .note{border-left:3px solid var(--brand);background:rgba(21,94,239,.05);border-radius:0 8px 8px 0;padding:10px 14px;margin:12px 0;font-size:13px;color:var(--sub)}
+  .tip{border-left-color:var(--ok);background:rgba(18,183,106,.06)}
+  .warn{border-left-color:var(--warn);background:rgba(247,144,9,.07)}
+  .foot{max-width:1080px;margin:0 auto;padding:0 26px 34px;font-size:11.5px;color:var(--dim);text-align:center}
+  @media (max-width:760px){
+    .layout{grid-template-columns:1fr;padding:16px}
+    nav{position:static;display:flex;flex-wrap:wrap;gap:4px}
+    nav .t{width:100%}
+    main{padding:20px 18px}
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <img src="/static/creativelearner-logo.jpeg" alt="CreativeLearner Logo">
+  <div>
+    <h1>CreativeLearner TTS 在线配音坊 · 使用说明书</h1>
+    <div class="s">语速 / 音调 / 停顿 / 8 角色 / 导出 MP3 · 版本 v12.12</div>
+  </div>
+</div>
+
+<div class="layout">
+  <nav>
+    <div class="t">目录</div>
+    <a href="#what">它是什么</a>
+    <a href="#entry">三种进入方式</a>
+    <a href="#ui">界面分区</a>
+    <a href="#mark">标记语法</a>
+    <a href="#voice">音色选择</a>
+    <a href="#param">语速 / 音调 / 音量</a>
+    <a href="#export">导出与格式</a>
+    <a href="#faq">常见问题</a>
+    <a href="#links">相关链接</a>
+  </nav>
+
+  <main>
+    <section id="what">
+      <h2>它是什么</h2>
+      <p class="lead">一个把「听力稿文字」变成自然语音的配音工具。粘贴文字 →（可选）标角色和停顿 → 调音色和语速 → 试听或导出成品音频。中文、英文、中英混排都能读，声音采用微软 Edge 在线神经语音（Yunyang / Xiaoxiao / Ryan / Ava 等），Windows 本机还可用 SAPI 自然语音。</p>
+      <div class="grid">
+        <div class="tile"><b>逐句试听</b><span>自动分句，点任意一句从该句开始读，可连读整篇。</span></div>
+        <div class="tile"><b>8 角色朗读</b><span>[男]/[女]/[男1]…[女3] 各自指定中英文音色。</span></div>
+        <div class="tile"><b>精确停顿</b><span>[停顿3秒] 等标记，导出的音频里真会静音那么久。</span></div>
+        <div class="tile"><b>成品导出</b><span>MP3（推荐）/ WAV / ZIP（逐句+字幕+时间轴）/ SRT。</span></div>
+      </div>
+    </section>
+
+    <section id="entry">
+      <h2>三种进入方式</h2>
+      <h3>① 在线版（最省事）</h3>
+      <p>直接用浏览器打开配音坊主页即可，无需安装任何东西。<b>神经音色需联网</b>（走微软语音服务）；首次合成约等 2–3 秒。</p>
+      <h3>② 绿色版（免安装，本地跑）</h3>
+      <p>下载绿色版压缩包 → 解压到任意文件夹 → 双击 <code>① 启动配音坊.bat</code> → 浏览器访问 <code>127.0.0.1:8765</code>。自带运行环境，不用装 Python；命令行窗口保持开着，关掉即停止服务。断网时只剩 Windows 自带的老语音（Huihui / Zira），神经音色仍需联网。</p>
+      <h3>③ 在 AALTS 听力工具里用</h3>
+      <p>从 AALTS 页面点「配音」类按钮会带着文字跳到本工具，稿子自动填入；或直接把 AALTS 导出的录音稿 txt 粘进①区，标记会被自动识别。</p>
+    </section>
+
+    <section id="ui">
+      <h2>界面分区</h2>
+      <table>
+        <tr><th style="width:80px">区域</th><th>作用</th></tr>
+        <tr><td>① 听力稿</td><td>粘贴/输入文字。下方有快捷编辑条：点一下就在光标处插入角色或停顿标记。</td></tr>
+        <tr><td>② 分句预览</td><td>按标点自动断句，逐句显示角色徽章、当前音色、停顿徽章；点「▶」单句试听，勾选连读可从头读到尾。</td></tr>
+        <tr><td>③ 音色与参数</td><td>角色朗读开关 + 8 角色语音定制；中文/英文/中英混合三类音色；语速、音调、音量、句间停顿；引擎状态。</td></tr>
+        <tr><td>④ 导出</td><td>导出 MP3 / WAV / ZIP / SRT，文件名自动带倍率与停顿信息。</td></tr>
+      </table>
+      <div class="note">左右两栏之间的分隔条可拖动调整宽度；配置会自动存在本机浏览器里，下次打开仍在。</div>
+    </section>
+
+    <section id="mark">
+      <h2>标记语法</h2>
+      <p>标记只控制朗读，不会被念出来。写在听力稿正文里即可：</p>
+      <table>
+        <tr><th style="width:210px">标记</th><th>含义</th></tr>
+        <tr><td><code>[停顿3秒]</code></td><td>该句读完后静音 3 秒（也认 [停顿500毫秒] / [停顿1.5秒] / [停顿2分钟]）。稿内标记优先于面板「句间停顿」。</td></tr>
+        <tr><td><code>[男]</code> <code>[女]</code></td><td>切换到男声 / 女声（也认 [男声]/[male]/[female]）。</td></tr>
+        <tr><td><code>[男1]</code>…<code>[女3]</code></td><td>8 角色扩展，每个角色可单独指定中/英文音色。</td></tr>
+      </table>
+      <div class="note tip">角色遇到空行或 <code>Passage</code> / <code>Questions</code> / <code>Conversation</code> 等小标题会自动复位，避免串声。AALTS 导出的录音稿开头的「难度 / 说明 / 生成时间」等行会自动丢弃。</div>
+    </section>
+
+    <section id="voice">
+      <h2>音色选择</h2>
+      <p>③ 区有三个下拉，分别管「纯中文句 / 纯英文句 / 中英混合句」用哪个声音：</p>
+      <ul>
+        <li><b>纯中文</b>：默认 Yunyang（云扬）；</li>
+        <li><b>纯英文</b>：默认 Ryan；</li>
+        <li><b>中英混排</b>：默认 Yunyang，候选包含所有能读中英混合的多语言音色与中文音色，多语言排在前。</li>
+      </ul>
+      <p>勾选「角色朗读」时，句子的角色优先：每个角色分别指定中/英文音色；没标角色的句子才按上面的语种默认走。点「定制角色语音…」可为 8 个角色逐一挑选并试听，点「恢复推荐默认」一键还原。</p>
+      <div class="note">语音列表已过滤为「中文 / 英文 / 多语言」，其他语种不列出。云端可用 Edge 的 315 个音色；绿色版本机另多出 27 个 SAPI 自然语音。</div>
+    </section>
+
+    <section id="param">
+      <h2>语速 / 音调 / 音量</h2>
+      <ul>
+        <li><b>语速</b>：0.5×–2×，真正在合成阶段变速，不是播放拉伸。</li>
+        <li><b>音调</b>：±6 半音，仅 Edge 引擎有效（SAPI 自然语音会忽略变调）。</li>
+        <li><b>音量</b>：0–100%。</li>
+        <li><b>句间停顿</b>：没有稿内停顿标记时，每句之间插入的统一静音时长。</li>
+      </ul>
+      <p>每个滑块旁的「默认」按钮可一键还原该参数；预设下拉可快速切换考试 / 听写 / 常速 / 慢速组合。</p>
+    </section>
+
+    <section id="export">
+      <h2>导出与格式</h2>
+      <table>
+        <tr><th style="width:90px">格式</th><th>内容</th><th style="width:130px">适用</th></tr>
+        <tr><td><b>MP3</b></td><td>整篇成品，含停顿、按角色换声。体积最小。</td><td><b>推荐 · 日常交付</b></td></tr>
+        <tr><td>WAV</td><td>整篇无损容器，体积约为 MP3 的 8 倍。</td><td>需二次剪辑时</td></tr>
+        <tr><td>ZIP</td><td>逐句音频 + <code>plan.json</code> 时间轴 + <code>subtitles.srt</code> + 原稿。</td><td>做课件 / 精修</td></tr>
+        <tr><td>SRT</td><td>字幕文件，可配音频做同步字幕。</td><td>字幕制作</td></tr>
+      </table>
+      <div class="note warn"><b>关于音质：</b>Edge TTS 的原生输出就是 MP3（24kHz / 48kbps / 单声道）。转 WAV 只是把有损 MP3 解码成 PCM 装进 WAV 容器，音质不会变好、体积却涨约 8 倍——所以日常交付一律用 MP3。要更高清得换音源（本地自然音色或商用 TTS），不是换封装格式。</div>
+    </section>
+
+    <section id="faq">
+      <h2>常见问题</h2>
+      <h3>双击 bat 一闪就没了？</h3>
+      <p>绿色版启动脚本已修好（GBK + CRLF 格式）。若仍闪退，确认压缩包完整解压、<code>runtime\python.exe</code> 存在；命令行窗口要保持打开，关掉即停服务。</p>
+      <h3>打开主页显示连接被拒绝？</h3>
+      <p>说明本地服务没启动。双击启动脚本，等窗口显示服务已启动，再刷新浏览器。在线版不受此影响。</p>
+      <h3>神经音色读不出来 / 一直在转？</h3>
+      <p>神经音色需要联网连微软语音服务。请检查网络；完全断网时只能用 Windows 自带老语音。英文音色推荐用 Edge 打开。</p>
+      <h3>导出的音频显示 0:00 或打不开？</h3>
+      <p>个别自动化/无头浏览器不加载音频元数据，原始 Edge 单句也如此，文件本身未损坏。换 Edge 正常打开即可。若确有 0 字节文件，用 selftest 自检页排查。</p>
+      <h3>换电脑后角色定制没了？</h3>
+      <p>角色定制存在本机浏览器，换机器需重新配一次，或点「恢复推荐默认」用内置方案。</p>
+    </section>
+
+    <section id="links">
+      <h2>相关链接</h2>
+      <ul>
+        <li>配音坊主页：<a href="./" target="_blank" rel="noopener noreferrer">打开控制台</a></li>
+        <li>绿色版下载：<a href="https://creativelearner.lanzouu.com/i0i0i4jgxp4h" target="_blank" rel="noopener noreferrer">蓝奏云</a></li>
+        <li>CreativeLearner AI数字化语言研学站：<a href="https://creativelearner.org" target="_blank" rel="noopener noreferrer">creativelearner.org</a></li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<div class="foot">Powered by CreativeLearner · v12.12 · 使用说明书</div>
+</body>
+</html>

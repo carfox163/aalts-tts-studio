@@ -1,33 +1,33 @@
 @echo off
-chcp 65001 >nul
+chcp 936 >nul
 title AALTS TTS Studio
 cd /d "%~dp0"
 
 echo ================================================================
-echo   AALTS TTS Studio  â€”â€” æœ¬åœ°é«˜éŸ³è´¨è¯­éŸ³å·¥åŠ
-echo   æŽ§åˆ¶å°: http://127.0.0.1:8765/   æ³¨å…¥: ä¹¦ç­¾ä»£ç è§ã€Œå¤åˆ¶ä¹¦ç­¾ä»£ç ã€
+echo   AALTS TTS Studio  ¡ª¡ª ±¾µØ¸ßÒôÖÊÓïÒô¹¤·»
+echo   ¿ØÖÆÌ¨: http://127.0.0.1:8765/   ×¢Èë: ÊéÇ©´úÂë¼û¡¸¸´ÖÆÊéÇ©´úÂë¡¹
 echo ================================================================
 echo.
 
 where python >nul 2>nul
 if errorlevel 1 (
-  echo [X] æ²¡æ‰¾åˆ° pythonï¼Œè¯·å…ˆå®‰è£… Python 3.9+ å¹¶å‹¾é€‰ Add to PATH
+  echo [X] Ã»ÕÒµ½ python£¬ÇëÏÈ°²×° Python 3.9+ ²¢¹´Ñ¡ Add to PATH
   pause & exit /b 1
 )
 
 python -c "import edge_tts" >nul 2>nul
 if errorlevel 1 (
-  echo [*] é¦–æ¬¡è¿è¡Œï¼Œæ­£åœ¨å®‰è£… edge-tts ...
+  echo [*] Ê×´ÎÔËÐÐ£¬ÕýÔÚ°²×° edge-tts ...
   python -m pip install -U edge-tts
   if errorlevel 1 (
-    echo [!] edge-tts å®‰è£…å¤±è´¥ï¼Œå¯æ¢å›½å†…æºï¼š python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple edge-tts
-    echo     æœåŠ¡ä»å¯å¯åŠ¨ï¼Œæ­¤æ—¶åªèƒ½ç”¨ Windows SAPI å¼•æ“Žã€‚
+    echo [!] edge-tts °²×°Ê§°Ü£¬¿É»»¹úÄÚÔ´£º python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple edge-tts
+    echo     ·þÎñÈÔ¿ÉÆô¶¯£¬´ËÊ±Ö»ÄÜÓÃ Windows SAPI ÒýÇæ¡£
   )
 )
 
 python -c "import win32com.client" >nul 2>nul
 if errorlevel 1 (
-  echo [*] å®‰è£… pywin32ï¼ˆç”¨äºŽè°ƒç”¨ Windows SAPI / NaturalVoiceSAPIAdapterï¼‰...
+  echo [*] °²×° pywin32£¨ÓÃÓÚµ÷ÓÃ Windows SAPI / NaturalVoiceSAPIAdapter£©...
   python -m pip install -U pywin32
 )
 

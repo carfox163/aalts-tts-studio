@@ -73,7 +73,10 @@
   .sent .tag.voice{background:#f2f4f7;color:#475467;border:1px solid var(--line);max-width:130px;overflow:hidden;text-overflow:ellipsis}
   .mini-btn{font-size:10.5px;color:var(--brand);background:none;border:none;padding:0 2px 0 6px;font-weight:400}
   .mini-btn:hover{text-decoration:underline}
-  .corner{position:fixed;right:12px;bottom:8px;z-index:9;font-size:11px;color:var(--dim);opacity:.78;pointer-events:none;letter-spacing:.2px}
+  .corner{max-width:960px;margin:0 auto 26px;padding:14px 26px 0;font-size:11.5px;color:var(--dim);opacity:.9;letter-spacing:.2px;line-height:1.9}
+  .corner a{color:var(--brand);text-decoration:none}
+  .corner a:hover{text-decoration:underline}
+  .corner .sep{color:var(--line);margin:0 7px}
   /* 快捷编辑区 */
   .quick{margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:linear-gradient(180deg,rgba(21,94,239,.035),transparent)}
   .quick .qrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -1127,8 +1130,10 @@ const SAMPLE =
 
 function refreshVersion(){
   fetch(api("/version")).then(r=>r.json()).then(j=>{
-    if(j && j.version){ $("cornerVer").textContent = "Powered by CreativeLearner · v" + j.version; }
+    if(j && j.version){ $("verNum").textContent = "v" + j.version; }
   }).catch(()=>{});
+  /* 说明书链接跟随 sharecode（云端网关要求每请求带码），本地则不带 */
+  if($("manualLink")) $("manualLink").href = api("/static/manual.html");
 }
 
 function init(){
@@ -1214,6 +1219,11 @@ function init(){
 }
 init();
 </script>
-<div class="corner" id="cornerVer">Powered by CreativeLearner · v12.12</div>
+<div class="corner" id="cornerVer">
+  Powered by CreativeLearner · <span id="verNum">v12.12</span>
+  <span class="sep">|</span><a id="manualLink" href="/static/manual.html" target="_blank" rel="noopener noreferrer">使用说明书</a>
+  <span class="sep">|</span><a href="https://creativelearner.lanzouu.com/i0i0i4jgxp4h" target="_blank" rel="noopener noreferrer">绿色版下载</a>
+  <span class="sep">|</span><a href="https://creativelearner.org" target="_blank" rel="noopener noreferrer">CreativeLearner AI数字化语言研学站</a>
+</div>
 </body>
 </html>
