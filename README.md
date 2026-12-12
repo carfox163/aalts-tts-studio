@@ -1,4 +1,4 @@
-# AALTS TTS Studio（原 AALTS TTS Bridge）
+# AALTS TTS Studio
 
 给在线听力工具 **[AALTS](https://creativelearn.netlify.app/app/aalts/)** 配的本地高音质 TTS 工坊：
 一个只用 Python 标准库写成的本地 HTTP 服务，把「能调速 / 调音 / 控停顿 / 分角色 / 可导出」的神经语音，
