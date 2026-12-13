@@ -154,7 +154,10 @@
   <!-- 左：文本 -->
   <div>
     <div class="card">
-      <h2>① 听力稿</h2>
+      <h2 style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <span>① 听力稿</span>
+        <button class="primary" id="btnAiGen" title="AI 随机生成一篇六级听力长对话（角色对话 + 4 个问题，每题后留 10 秒）" style="font-size:12px;padding:6px 12px;white-space:nowrap">✨ AI 生成六级听力</button>
+      </h2>
       <textarea id="text" placeholder="粘贴或输入听力材料（可直接粘 AALTS 导出的录音稿）。支持 [停顿3秒] 与 8 种角色标记 [男][女][男1][女1][男2][女2][男3][女3]。"></textarea>
       <!-- 快捷编辑：点一下就在光标处插入标记 -->
       <div class="quick">
@@ -1203,6 +1206,23 @@ function init(){
   $("btnZip").onclick = ()=>exportZip().catch(e=>{ $("status").textContent="导出失败："+e.message; });
   $("btnSrt").onclick = exportSrt;
   $("btnSample").onclick = ()=>{ $("text").value = SAMPLE; renderSents(); save(); };
+  $("btnAiGen").onclick = async ()=>{
+    const b = $("btnAiGen"), old = b.textContent;
+    b.disabled = true; b.textContent = "生成中…";
+    $("status").textContent = "AI 正在生成六级听力长对话（约 10–40 秒）…";
+    try{
+      const r = await fetch(api("/api/ai-generate"), {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok || !j.ok) throw new Error(j.error || ("HTTP "+r.status));
+      $("text").value = j.text;           // 先清空旧稿再写入新生成内容
+      renderSents(); save();
+      $("status").textContent = "已生成六级听力稿：" + (j.topic||"随机题材") + " · " + $("sents").querySelectorAll(".sent").length + " 句";
+      toast("已生成六级听力长对话（含 4 题，每题后停 10 秒）");
+    }catch(e){
+      $("status").textContent = "生成失败：" + e.message;
+      toast("生成失败：" + e.message);
+    }finally{ b.disabled = false; b.textContent = old; }
+  };
   $("btnClear").onclick = ()=>{ $("text").value = ""; renderSents(); save(); };
   $("btnPaste").onclick = async ()=>{
     try{ const t = await navigator.clipboard.readText(); $("text").value = t; renderSents(); save(); }

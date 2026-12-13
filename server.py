@@ -25,6 +25,7 @@ import io
 import json
 import mimetypes
 import os
+import random
 import re
 import socket
 import sys
@@ -32,7 +33,9 @@ import tempfile
 import threading
 import time
 import traceback
+import urllib.error
 import urllib.parse
+import urllib.request
 import wave
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -486,6 +489,105 @@ SHIM_CORS = {
 }
 
 
+# ---------- AI 生成六级听力长对话（服务端代理 Netlify 的 ai-proxy，密钥不落本地） ----------
+AI_PROXY_URL = "https://creativelearn.netlify.app/api/ai-proxy"
+# 六级听力长对话常见题材，随机抽一个让每次生成不重样
+LISTENING_TOPICS = [
+    "校园里两个学生讨论选课与学期计划", "图书馆借书与续借的对话", "求职面试的问答",
+    "租房咨询（租金、押金、交通）", "机场值机与航班改签", "医院看病与预约",
+    "餐厅订位与点餐", "购物退换货与客服沟通", "旅行规划与景点咨询",
+    "健身房办卡与课程安排", "导师与学生讨论论文选题", "快递配送与地址变更",
+    "社团招新与活动安排", "二手车买卖议价", "银行开户与业务办理",
+]
+
+
+def ai_generate_listening(topic=None, focus=None):
+    """调用 Netlify 上的 GLM-4-9B-0414，生成一篇六级听力角色长对话 + 问题（无选项），
+    每个问题后带 [停顿10秒]。返回 (text, used_topic)。密钥只存在 Netlify 环境变量。"""
+    used_topic = topic or random.choice(LISTENING_TOPICS)
+    focus = (focus or "").strip()
+    focus_line = ("\n用户额外要求（必须融入，但不得违反上面的格式）：" + focus) if focus else ""
+    prompt = (
+        "你是大学英语六级听力命题专家。请编写一篇六级听力「长对话」（long conversation）的录音文字稿。\n"
+        "硬性要求：\n"
+        "1. 全部用英文（专有名词/人名除外），不要中文翻译、不要中文说明。\n"
+        "2. 对话题材：" + used_topic + "。\n"
+        "3. 只有两位角色，一律交替使用角色标记 [男] 和 [女]（不要 [男1][女1] 等）。"
+        "每个角色的每一句话单独成行，行首写角色标记，例如：[男] Hello, how are you?\n"
+        "4. 对话 8 至 12 轮，总词数 220 至 320 词，语言难度符合六级，内容连贯、情节完整。\n"
+        "5. 对话结束后另起一段，写 4 个理解问题；每个问题单独成行，行首同样用 [男] 或 [女] 标记，"
+        "问题用英文，全部是特殊疑问词开头的开放式问题，绝不要给出任何选项（不要 A/B/C/D）、不要答案。\n"
+        "6. 每个问题这一行的末尾紧跟标记 [停顿10秒]，表示留出 10 秒作答时间。\n"
+        "7. 全文不要 markdown、不要标题、不要编号、不要代码块、不要任何额外解释；"
+        "只输出「带角色标记的对话」+「4 个问题」，两者之间空一行。" + focus_line + "\n"
+        "现在直接输出文稿："
+    )
+    payload = json.dumps({
+        "model": "THUDM/GLM-4-9B-0414",
+        "provider": "siliconflow",
+        "messages": [{"role": "user", "content": prompt}],
+        "maxTokens": 1600,
+        "forceJson": False,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        AI_PROXY_URL, data=payload,
+        headers={"Content-Type": "application/json"}, method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            raw = resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "replace")[:200]
+        except Exception:
+            pass
+        raise RuntimeError("AI 服务返回错误 %s：%s" % (e.code, detail))
+    except Exception as e:
+        raise RuntimeError("无法连接 AI 服务：" + str(e))
+
+    # 上游是 SSE 流：逐行取 data: 里的 delta.content 拼回全文
+    chunks = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if not data or data == "[DONE]":
+            continue
+        try:
+            obj = json.loads(data)
+        except Exception:
+            continue
+        delta = (obj.get("choices") or [{}])[0].get("delta") or {}
+        if delta.get("content"):
+            chunks.append(delta["content"])
+    text = "".join(chunks).strip()
+    if not text:
+        raise RuntimeError("AI 服务返回了空内容，请稍后重试")
+
+    # 清洗模型常见的多余包装：```markdown 代码围栏、开头寒暄
+    text = re.sub(r"^```[a-zA-Z]*\s*\n?", "", text)
+    text = re.sub(r"\n?```\s*$", "", text).strip()
+    text = re.sub(r"^(好的|以下是|Here is|Sure)[^\n]*\n+", "", text, flags=re.I).strip()
+    if not re.search(r"\[(男|女)\]", text):
+        raise RuntimeError("AI 返回内容缺少角色标记，请重试")
+    # 保险：9B 模型常漏掉个别问题后的 [停顿10秒]，逐个问题补齐，确保每题后都有 10 秒
+    lines = text.split("\n")
+    q_start = re.compile(r"^\[(男|女)\]\s*(what|why|how|where|when|who|which|whose|whom)\b", re.I)
+    fixed = []
+    for i, ln in enumerate(lines):
+        fixed.append(ln.rstrip())
+        if q_start.match(ln.strip()):
+            nxt = lines[i + 1].strip() if i + 1 < len(lines) else ""
+            if nxt != "[停顿10秒]":
+                fixed.append("[停顿10秒]")
+    text = "\n".join(fixed).strip()
+    if not re.search(r"\[停顿10秒\]", text):
+        raise RuntimeError("AI 返回内容缺少 10 秒停顿标记，请重试")
+    return text, used_topic
+
+
 def probe_net():
     """部署自检：云端 IP 常被微软挡，这里先测 443 连通性再真合成一句。"""
     out = {
@@ -638,6 +740,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._tts_response(text, voice, rate, pitch, vol, {})
             if path == "/voices":
                 return self._json(self._voices_payload())  # 允许 POST 便于跨域预检省事
+            if path == "/api/ai-generate":
+                body = self._read_json()
+                text, topic = ai_generate_listening(body.get("topic"), body.get("focus"))
+                return self._json({"ok": True, "text": text, "topic": topic})
             if path == "/export/zip":
                 return self._export_zip(self._read_json())
             if path == "/export/mp3":
