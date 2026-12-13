@@ -489,10 +489,35 @@ SHIM_CORS = {
 }
 
 
-# ---------- AI 生成六级听力长对话（服务端代理 Netlify 的 ai-proxy，密钥不落本地） ----------
+# ---------- AI 生成听力长对话（服务端代理 Netlify 的 ai-proxy，密钥不落本地） ----------
 AI_PROXY_URL = "https://creativelearn.netlify.app/api/ai-proxy"
-# 六级听力长对话常见题材，随机抽一个让每次生成不重样
-LISTENING_TOPICS = [
+# 难度等级与 AALTS（creativelearner.org/app/aalts）保持一致；默认 CET-4。
+# lang=zh 出中文对话（问题用「问题N：」），lang=en 出英文对话（问题用「Question N.」）。
+LISTENING_LEVELS = {
+    "HSK3 汉语":       {"lang": "zh", "words": "80–120 字",  "desc": "HSK3 初级，简单日常短句"},
+    "HSK4 汉语":       {"lang": "zh", "words": "120–180 字", "desc": "HSK4 初中级，日常交流"},
+    "HSK5 汉语":       {"lang": "zh", "words": "180–250 字", "desc": "HSK5 中级，表达较连贯"},
+    "HSK6 汉语":       {"lang": "zh", "words": "250–320 字", "desc": "HSK6 中高级，语义较复杂"},
+    "HSK 七—九级":     {"lang": "zh", "words": "300–400 字", "desc": "HSK 七至九级，高级汉语"},
+    "MHK 三级":        {"lang": "zh", "words": "150–220 字", "desc": "MHK 三级，少数民族汉语中级"},
+    "MHK 四级":        {"lang": "zh", "words": "220–300 字", "desc": "MHK 四级，少数民族汉语高级"},
+    "中考英语":        {"lang": "en", "words": "120–180",    "desc": "中考英语，初中难度"},
+    "高考英语":        {"lang": "en", "words": "180–240",    "desc": "高考英语，高中难度"},
+    "CET-4":           {"lang": "en", "words": "200–260",    "desc": "大学英语四级"},
+    "CET-6":           {"lang": "en", "words": "220–320",    "desc": "大学英语六级"},
+    "考研英语 / 复试": {"lang": "en", "words": "250–330",    "desc": "考研英语含复试，较高难度"},
+    "TEM-4 专四":      {"lang": "en", "words": "250–330",    "desc": "英语专业四级"},
+    "TEM-8 专八":      {"lang": "en", "words": "300–400",    "desc": "英语专业八级，高难度"},
+    "雅思听力":        {"lang": "en", "words": "280–380",    "desc": "IELTS 听力，真实生活场景"},
+    "托福听力":        {"lang": "en", "words": "300–420",    "desc": "TOEFL 听力，学术场景"},
+}
+# 中英文题材池，随机抽一个让每次生成不重样
+LISTENING_TOPICS_ZH = [
+    "在公园讨论周末计划", "逛超市买东西", "在学校图书馆借书", "问路与交通方式",
+    "在医院看病与预约", "在餐厅点餐与订位", "租房咨询（租金、押金）", "在银行办理业务",
+    "购物退换货与客服沟通", "讨论天气与季节", "介绍家乡与旅行见闻", "校园里讨论课程与考试",
+]
+LISTENING_TOPICS_EN = [
     "校园里两个学生讨论选课与学期计划", "图书馆借书与续借的对话", "求职面试的问答",
     "租房咨询（租金、押金、交通）", "机场值机与航班改签", "医院看病与预约",
     "餐厅订位与点餐", "购物退换货与客服沟通", "旅行规划与景点咨询",
@@ -501,25 +526,35 @@ LISTENING_TOPICS = [
 ]
 
 
-def ai_generate_listening(topic=None, focus=None):
-    """调用 Netlify 上的 GLM-4-9B-0414，生成一篇六级听力角色长对话 + 问题（无选项），
-    每个问题后带 [停顿10秒]。返回 (text, used_topic)。密钥只存在 Netlify 环境变量。"""
-    used_topic = topic or random.choice(LISTENING_TOPICS)
+def ai_generate_listening(topic=None, focus=None, level=None):
+    """调用 Netlify 上的 GLM-4-9B-0414，按指定难度生成一篇听力角色长对话 + 4 个问题（无选项）。
+    返回 (text, used_topic)。密钥只存在 Netlify 环境变量。
+    输出与 AALTS 录音稿同格式：英文题 Question N. / 中文题 问题N：，每题后统一 [停顿10秒]。"""
+    level = (level or "CET-4").strip()
+    cfg = LISTENING_LEVELS.get(level) or LISTENING_LEVELS["CET-4"]
+    label = level if level in LISTENING_LEVELS else "CET-4"
+    zh = cfg["lang"] == "zh"
+    used_topic = topic or random.choice(LISTENING_TOPICS_ZH if zh else LISTENING_TOPICS_EN)
     focus = (focus or "").strip()
     focus_line = ("\n用户额外要求（必须融入，但不得违反上面的格式）：" + focus) if focus else ""
+    qfmt = "「问题N：问题内容」（N 为 1 到 4）" if zh else '"Question N. question text" (N = 1 to 4)'
     prompt = (
-        "你是大学英语六级听力命题专家。请编写一篇六级听力「长对话」（long conversation）的录音文字稿。\n"
+        ("你是汉语听力命题专家。" if zh else "你是英语听力命题专家。")
+        + "请编写一篇「" + label + "」难度的听力长对话文字稿。\n"
         "硬性要求：\n"
-        "1. 全部用英文（专有名词/人名除外），不要中文翻译、不要中文说明。\n"
-        "2. 对话题材：" + used_topic + "。\n"
-        "3. 只有两位角色，一律交替使用角色标记 [男] 和 [女]（不要 [男1][女1] 等）。"
-        "每个角色的每一句话单独成行，行首写角色标记，例如：[男] Hello, how are you?\n"
-        "4. 对话 8 至 12 轮，总词数 220 至 320 词，语言难度符合六级，内容连贯、情节完整。\n"
-        "5. 对话结束后另起一段，写 4 个理解问题；每个问题单独成行，行首同样用 [男] 或 [女] 标记，"
-        "问题用英文，全部是特殊疑问词开头的开放式问题，绝不要给出任何选项（不要 A/B/C/D）、不要答案。\n"
-        "6. 每个问题这一行的末尾紧跟标记 [停顿10秒]，表示留出 10 秒作答时间。\n"
-        "7. 全文不要 markdown、不要标题、不要编号、不要代码块、不要任何额外解释；"
-        "只输出「带角色标记的对话」+「4 个问题」，两者之间空一行。" + focus_line + "\n"
+        + ("1. 全部用中文，不要英文说明、不要翻译。\n" if zh
+           else "1. 全部用英文（专有名词/人名除外），不要中文翻译、不要中文说明。\n")
+        + "2. 对话题材：" + used_topic + "。\n"
+        + "3. 只有两位角色，一律交替使用角色标记 [男] 和 [女]（不要 [男1][女1] 等）。"
+        + "每个角色的每一句话单独成行，行首写角色标记，例如："
+        + ("[男] 今天天气真好。\n" if zh else "[男] Hello, how are you?\n")
+        + "4. 对话 " + ("6 至 10 轮，总字数 " if zh else "8 至 12 轮，总词数 ") + cfg["words"]
+        + "，难度符合" + label + "（" + cfg["desc"] + "），内容连贯、情节完整。\n"
+        + "5. 对话结束后另起一段，写 4 个理解问题；每个问题单独成行，格式严格为 " + qfmt
+        + "；问题用疑问代词开头，绝不要给出任何选项（不要 A/B/C/D）、不要答案。\n"
+        + "6. 每行末尾都不要写任何 [停顿...] 标记；也不要写标题、Directions、说明、编号列表、"
+          "markdown 或代码块。只输出「带角色标记的对话」+「4 个问题」两部分，中间空一行。"
+        + focus_line + "\n"
         "现在直接输出文稿："
     )
     payload = json.dumps({
@@ -572,20 +607,64 @@ def ai_generate_listening(topic=None, focus=None):
     text = re.sub(r"^(好的|以下是|Here is|Sure)[^\n]*\n+", "", text, flags=re.I).strip()
     if not re.search(r"\[(男|女)\]", text):
         raise RuntimeError("AI 返回内容缺少角色标记，请重试")
-    # 保险：9B 模型常漏掉个别问题后的 [停顿10秒]，逐个问题补齐，确保每题后都有 10 秒
-    lines = text.split("\n")
-    q_start = re.compile(r"^\[(男|女)\]\s*(what|why|how|where|when|who|which|whose|whom)\b", re.I)
-    fixed = []
-    for i, ln in enumerate(lines):
-        fixed.append(ln.rstrip())
-        if q_start.match(ln.strip()):
-            nxt = lines[i + 1].strip() if i + 1 < len(lines) else ""
-            if nxt != "[停顿10秒]":
-                fixed.append("[停顿10秒]")
-    text = "\n".join(fixed).strip()
-    if not re.search(r"\[停顿10秒\]", text):
-        raise RuntimeError("AI 返回内容缺少 10 秒停顿标记，请重试")
-    return text, used_topic
+
+    # 把模型原文拆成「对话行」与「4 个问题」两部分。格式骨架与停顿标记一律由代码拼装，
+    # 不再指望 9B 模型自己写对 Question N. / 问题N： / [停顿10秒]。
+    qre = re.compile(r"^(?:问题|Question)\s*(\d+)\s*[.．:：、]?\s*(.+)$", re.I)
+    rre = re.compile(r"^\[(男|女)\]\s*(.+)$")
+    dialogue, questions, in_q = [], [], False
+    for ln in text.splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        m = rre.match(ln)
+        if m and not in_q:
+            dialogue.append("[%s] %s" % (m.group(1), m.group(2).strip()))
+            continue
+        ln = re.sub(r"^\[(?:男|女)\]\s*", "", ln)  # 兼容模型给问题也加了角色标记
+        m = qre.match(ln)
+        if m:
+            questions.append(m.group(2).strip())
+            in_q = True
+        elif in_q and questions:
+            questions[-1] += ln  # 问题换行续接
+        elif not in_q:
+            dialogue.append(ln)  # 对话里模型偶尔漏写角色标记，也收进来
+    questions = [re.sub(r"\[停顿[^\]]*\]", "", q).strip() for q in questions[:4]]
+    # 模型没按 Question N. 格式写时，退一步：问题段里带 ? / ？ 的行也算
+    if len(questions) < 4:
+        tail = [l.strip() for l in text.splitlines() if l.strip() and re.search(r"[?？]$", l.strip())]
+        questions = [re.sub(r"^\[(?:男|女)\]\s*", "", q).strip() for q in tail[-4:]]
+    if len(dialogue) < 4 or len(questions) < 4:
+        raise RuntimeError("AI 返回内容不完整（对话 %d 行 / 问题 %d 个），请重试"
+                           % (len(dialogue), len(questions)))
+
+    # 对话最后一句后留 3 秒，与 AALTS 录音稿一致
+    dialogue[-1] += " [停顿3秒]"
+    n = len(questions)
+    now = time.strftime("%Y/%m/%d %H:%M:%S")
+    head = [
+        "CreativeLearner · AALTS 录音文字稿",
+        "难度：%s    生成时间：%s" % (label, now),
+        "说明：[男]/[女] 为角色标签，独白不加标签；[停顿N秒] 为停顿符号，可直接导入 CreativeLearner TTS 软件生成 MP3。",
+        "",
+    ]
+    if zh:
+        body = [label, "第一大题：", "第一篇"] + dialogue + [
+            "", "第 1 至 %d 题基于你刚听到的材料。" % n,
+        ] + ["问题%d： %s [停顿10秒]" % (i + 1, q) for i, q in enumerate(questions)]
+    else:
+        body = [
+            "Section One. Long Conversation",
+            "Directions: In this section, you will hear 1 long conversation followed by %d questions. "
+            "The conversation and the questions will be spoken only once. "
+            "After each question, choose the best answer from the four choices marked A), B), C) and D)." % n,
+            "Long Conversation 1",
+        ] + dialogue + [
+            "", "Questions 1 to %d are based on the conversation you have just heard." % n,
+        ] + ["Question %d. %s [停顿10秒]" % (i + 1, q) for i, q in enumerate(questions)]
+    body += ["", "This is the End of the Test."]
+    return "\n".join(head + body), used_topic
 
 
 def probe_net():
@@ -742,7 +821,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self._voices_payload())  # 允许 POST 便于跨域预检省事
             if path == "/api/ai-generate":
                 body = self._read_json()
-                text, topic = ai_generate_listening(body.get("topic"), body.get("focus"))
+                text, topic = ai_generate_listening(body.get("topic"), body.get("focus"), body.get("level"))
                 return self._json({"ok": True, "text": text, "topic": topic})
             if path == "/export/zip":
                 return self._export_zip(self._read_json())
