@@ -179,7 +179,14 @@
               <option value="托福听力">托福听力</option>
             </optgroup>
           </select>
-          <button class="primary" id="btnAiGen" title="按所选难度随机生成一篇听力长对话（角色对话 + 4 个带编号的问题，每题后留 10 秒）" style="font-size:12px;padding:6px 12px;white-space:nowrap">✨ AI 生成听力</button>
+          <select id="aiGenre" title="选择真题体裁，随难度联动" style="width:auto;font-size:12px;padding:6px 8px">
+            <option value="convo">长对话</option>
+            <option value="short">短对话</option>
+            <option value="news">短篇新闻</option>
+            <option value="passage">听力篇章</option>
+            <option value="lecture">讲座/讲话</option>
+          </select>
+          <button class="primary" id="btnAiGen" title="按所选难度 + 体裁随机生成听力稿（4 个带编号的问题，每题后留 10 秒；短对话为 4 段各 1 题）" style="font-size:12px;padding:6px 12px;white-space:nowrap">✨ AI 生成听力</button>
         </span>
       </h2>
       <textarea id="text" placeholder="粘贴或输入听力材料（可直接粘 AALTS 导出的录音稿）。支持 [停顿3秒] 与 8 种角色标记 [男][女][男1][女1][男2][女2][男3][女3]。"></textarea>
@@ -350,7 +357,7 @@ const LANG_VOICE_DEFAULT = {
   mix: "edge:zh-CN-YunyangNeural"
 };
 const state = { voices: [], cur: null, ctx: null, playing: false, stopFlag: false,
-                roleOn: true, roleMap: {}, roleMapV: 2, gen: 0, langVoiceV: 2,
+                roleOn: true, roleMap: {}, roleMapV: 3, gen: 0, langVoiceV: 2,
                 langVoice: Object.assign({}, LANG_VOICE_DEFAULT) };
 
 function toast(msg){
@@ -374,7 +381,7 @@ function load(){
     if(s.pitch) $("pitch").value = s.pitch;
     if(s.vol) $("vol").value = s.vol;
     if(typeof s.roleOn === "boolean"){ $("roleOn").checked = s.roleOn; state.roleOn = s.roleOn; }
-    /* 2026-12-12 换了 8 角色推荐音色；旧定制表不继承，否则弹窗仍显示旧值 */
+    /* 2026-12-14 女/女1 英文音色对调；版本标记升到 3，旧定制表不继承，否则弹窗仍显示旧值 */
     if(s.roleMapV === state.roleMapV && s.roleMap && typeof s.roleMap === "object") state.roleMap = s.roleMap;
     /* 2026-12-12 混合段落默认改 Yunyang；旧 langVoice 表不继承 */
     if(s.langVoiceV === state.langVoiceV && s.langVoice) Object.assign(state.langVoice, LANG_VOICE_DEFAULT, s.langVoice);
@@ -508,16 +515,17 @@ function stopAll(){
   setProg(0);
 }
 
-async function playAll(){
-  if(state.playing){ stopAll(); return; }
+async function playAll(startIdx){
+  if(state.playing && startIdx == null){ stopAll(); return; }
   const list = parseScript($("text").value);
   if(!list.length){ toast("先输入听力稿"); return; }
   const base = params(), gap = +$("gap").value;
-  state.gen++; state.playing = true; state.stopFlag = false;
+  const g = ++state.gen; state.playing = true; state.stopFlag = false;
+  const from = startIdx == null ? 0 : Math.max(0, startIdx|0);
   $("btnPlay").textContent = "■ 暂停";
   $("prog").classList.add("on");
-  for(let i=0;i<list.length;i++){
-    if(state.stopFlag) break;
+  for(let i=from;i<list.length;i++){
+    if(state.stopFlag || g !== state.gen) break;
     const it = list[i];
     markSent(i);
     if(!it.text){                       // 纯停顿段
@@ -526,10 +534,10 @@ async function playAll(){
     $("status").textContent = `播放 ${i+1}/${list.length}`;
     setProg((i)/list.length*100);
     try{ await playText(it.text, segParams(it, base)); }catch(e){ $("status").textContent = "失败："+e.message; break; }
-    if(state.stopFlag) break;
+    if(state.stopFlag || g !== state.gen) break;
     await sleep(it.pauseMs || gap);     // 稿内停顿优先，否则用面板句间停顿
   }
-  if(!state.stopFlag){
+  if(!state.stopFlag && g === state.gen){
     state.playing = false; $("btnPlay").textContent = "▶ 整篇播放";
     $("status").textContent = "播放完成"; setProg(100);
     document.querySelectorAll(".sent.play").forEach(n=>n.classList.remove("play"));
@@ -749,12 +757,13 @@ const ROLES = [
 ];
 const ROLE_LABEL = {}; ROLES.forEach(r=>{ ROLE_LABEL[r.key] = r.label; });
 
-/* 推荐默认：CreativeLearner 2026-12-12 指定（8 个角色中英音色互不重复） */
+/* 推荐默认：CreativeLearner 2026-12-12 指定（8 个角色中英音色互不重复）
+   2026-12-14：按用户截图，「女/女1」英文音色对调（中文不变）：女=Emma、女1=Ava */
 const ROLE_DEFAULT = {
   male:    { zh:"edge:zh-CN-YunyangNeural",   en:"edge:en-GB-RyanNeural" },
-  female:  { zh:"edge:zh-CN-XiaoxiaoNeural",  en:"edge:en-US-AvaNeural" },
+  female:  { zh:"edge:zh-CN-XiaoxiaoNeural",  en:"edge:en-US-EmmaNeural" },
   male1:   { zh:"edge:zh-CN-YunjianNeural",   en:"edge:en-US-EricNeural" },
-  female1: { zh:"edge:zh-CN-XiaoyiNeural",    en:"edge:en-US-EmmaNeural" },
+  female1: { zh:"edge:zh-CN-XiaoyiNeural",    en:"edge:en-US-AvaNeural" },
   male2:   { zh:"edge:zh-CN-YunxiNeural",     en:"edge:en-US-GuyNeural" },
   female2: { zh:"edge:zh-TW-HsiaoChenNeural", en:"edge:en-US-JennyNeural" },
   male3:   { zh:"edge:zh-CN-YunxiaNeural",    en:"edge:en-US-BrianMultilingualNeural" },
@@ -951,6 +960,24 @@ function bindSlider(id, labId, fmt){
   const inp = $(id), lab = $(labId);
   const upd = ()=>{ lab.textContent = fmt(+inp.value); save(); };
   inp.addEventListener("input", upd); upd();
+  /* 拖动停止后即时生效：正在播放就用新参数从当前句重播；不在播放则只更新数值和分句预览。
+     用 change 事件（松手才触发）+ 防抖，避免拖动过程中每一格都重新合成/重播。 */
+  inp.addEventListener("change", ()=>{
+    upd();
+    renderSents();
+    if(!state.playing) return;
+    const cur = document.querySelector(".sent.play");
+    const idx = cur ? +cur.dataset.i : 0;
+    clearTimeout(inp._replayT);
+    inp._replayT = setTimeout(()=>{
+      if(!state.playing) return;
+      const list = parseScript($("text").value);
+      if(!list[idx] || !list[idx].text) return;
+      $("status").textContent = "参数已更新，正用新设置从当前句重播";
+      stopAll();
+      playAll(idx);
+    }, 220);
+  });
   return inp;
 }
 
@@ -1225,31 +1252,51 @@ function init(){
     $("rate").value = P[0]; $("gap").value = P[1];
     $("rate").dispatchEvent(new Event("input")); renderSents(); save();
   });
-  $("btnPlay").onclick = playAll;
+  $("btnPlay").onclick = ()=>playAll();
   $("btnStop").onclick = ()=>{ stopAll(); $("status").textContent = "已停止"; };
   $("btnWav").onclick = ()=>renderWav().catch(e=>{ $("status").textContent="导出失败："+e.message; });
   $("btnZip").onclick = ()=>exportZip().catch(e=>{ $("status").textContent="导出失败："+e.message; });
   $("btnSrt").onclick = exportSrt;
   $("btnSample").onclick = ()=>{ $("text").value = SAMPLE; renderSents(); save(); };
+  // 难度 → 配套真题体裁（与后端 LEVEL_GENRE_MAP 一致），切换难度时联动题型下拉
+  const GENRE_LABEL = {short:"短对话", convo:"长对话", news:"短篇新闻", passage:"听力篇章", lecture:"讲座/讲话"};
+  const LEVEL_GENRE = {
+    "HSK3 汉语":["convo","short","passage","news","lecture"], "HSK4 汉语":["convo","short","passage","news","lecture"],
+    "HSK5 汉语":["convo","short","passage","news","lecture"], "HSK6 汉语":["convo","short","passage","news","lecture"],
+    "HSK 七—九级":["convo","short","lecture","passage","news"], "MHK 三级":["convo","short","passage","news","lecture"],
+    "MHK 四级":["convo","short","passage","news","lecture"], "中考英语":["short","convo","passage"],
+    "高考英语":["short","convo","passage","news"], "CET-4":["convo","short","news","passage"],
+    "CET-6":["convo","short","passage","lecture"], "考研英语 / 复试":["convo","short","lecture","passage"],
+    "TEM-4 专四":["news","short","convo","passage"], "TEM-8 专八":["lecture","short","convo","passage"],
+    "雅思听力":["convo","short","passage","lecture"], "托福听力":["lecture","short","convo","passage"]
+  };
+  function syncGenre(){
+    const list = LEVEL_GENRE[$("aiLevel").value] || LEVEL_GENRE["CET-4"];
+    const sel = $("aiGenre"), cur = sel.value;
+    sel.innerHTML = list.map(g=>`<option value="${g}">${GENRE_LABEL[g]||g}</option>`).join("");
+    sel.value = list.includes(cur) ? cur : list[0];  // 尽量保留当前选择，否则用配套首项
+  }
+  $("aiLevel").addEventListener("change", syncGenre);
+  syncGenre();  // 初始化：默认 CET-4 → 长对话
   $("btnAiGen").onclick = async ()=>{
-    const b = $("btnAiGen"), old = b.textContent, level = $("aiLevel").value;
-    b.disabled = true; $("aiLevel").disabled = true; b.textContent = "生成中…";
-    $("status").textContent = "AI 正在生成「" + level + "」听力长对话（约 10–40 秒）…";
+    const b = $("btnAiGen"), old = b.textContent, level = $("aiLevel").value, genre = $("aiGenre").value;
+    b.disabled = true; $("aiLevel").disabled = true; $("aiGenre").disabled = true; b.textContent = "生成中…";
+    $("status").textContent = "AI 正在生成「" + level + " · " + (GENRE_LABEL[genre]||genre) + "」（约 10–40 秒）…";
     try{
       const r = await fetch(api("/api/ai-generate"), {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({level:level})
+        body:JSON.stringify({level:level, genre:genre})
       });
       const j = await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || ("HTTP "+r.status));
       $("text").value = j.text;           // 先清空旧稿再写入新生成内容
       renderSents(); save();
-      $("status").textContent = "已生成「" + level + "」听力稿：" + (j.topic||"随机题材") + " · " + $("sents").querySelectorAll(".sent").length + " 句";
-      toast("已生成" + level + "听力长对话（4 题，每题后停 10 秒）");
+      $("status").textContent = "已生成「" + level + " · " + (GENRE_LABEL[genre]||genre) + "」听力稿：" + (j.topic||"随机题材") + " · " + $("sents").querySelectorAll(".sent").length + " 句";
+      toast("已生成" + level + "「" + (GENRE_LABEL[genre]||genre) + "」（" + (genre==="short"?"4 段对话各 1 题":"4 题") + "，每题后停 10 秒）");
     }catch(e){
       $("status").textContent = "生成失败：" + e.message;
       toast("生成失败：" + e.message);
-    }finally{ b.disabled = false; $("aiLevel").disabled = false; b.textContent = old; }
+    }finally{ b.disabled = false; $("aiLevel").disabled = false; $("aiGenre").disabled = false; b.textContent = old; }
   };
   $("btnClear").onclick = ()=>{ $("text").value = ""; renderSents(); save(); };
   $("btnPaste").onclick = async ()=>{
@@ -1268,7 +1315,7 @@ function init(){
 init();
 </script>
 <div class="corner" id="cornerVer">
-  Powered by CreativeLearner · <span id="verNum">v12.14</span>
+  Powered by CreativeLearner · <span id="verNum">v12.17</span>
   <span class="sep">|</span><a id="manualLink" href="/static/manual.html" target="_blank" rel="noopener noreferrer">使用说明书</a>
   <span class="sep">|</span><a href="https://github.com/carfox163/aalts-tts-studio/releases/latest" target="_blank" rel="noopener noreferrer">绿色版下载</a>
   <span class="sep">|</span><a href="https://creativelearner.org" target="_blank" rel="noopener noreferrer">CreativeLearner AI数字化语言研学站</a>

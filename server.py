@@ -83,7 +83,7 @@ def _read_version():
             return v
     except Exception:
         pass
-    return "12.14"
+    return "12.17"
 
 
 VERSION = _read_version()
@@ -517,46 +517,193 @@ LISTENING_TOPICS_ZH = [
     "在医院看病与预约", "在餐厅点餐与订位", "租房咨询（租金、押金）", "在银行办理业务",
     "购物退换货与客服沟通", "讨论天气与季节", "介绍家乡与旅行见闻", "校园里讨论课程与考试",
 ]
+# 英文题材必须用英文写：否则提示词里「中文题材 + 全部用英文」会让模型把中文词搬进英文句子
+# （实例：题材「机场值机与航班改签」→ 模型输出 "Go to the改签柜台 at Gate 5"）。
 LISTENING_TOPICS_EN = [
-    "校园里两个学生讨论选课与学期计划", "图书馆借书与续借的对话", "求职面试的问答",
-    "租房咨询（租金、押金、交通）", "机场值机与航班改签", "医院看病与预约",
-    "餐厅订位与点餐", "购物退换货与客服沟通", "旅行规划与景点咨询",
-    "健身房办卡与课程安排", "导师与学生讨论论文选题", "快递配送与地址变更",
-    "社团招新与活动安排", "二手车买卖议价", "银行开户与业务办理",
+    "two students discussing course selection and semester plans",
+    "borrowing and renewing books at a library", "a job interview Q&A",
+    "renting an apartment (rent, deposit, transportation)", "airport check-in and flight rebooking",
+    "seeing a doctor and making an appointment", "restaurant reservation and ordering food",
+    "returns, exchanges and customer service", "travel planning and sightseeing inquiries",
+    "gym membership and class schedules", "an advisor and a student discussing a thesis topic",
+    "package delivery and address changes", "club recruitment and event planning",
+    "bargaining over a used car", "opening a bank account and banking services",
 ]
 
+# CET 真题体裁（用户 2026-12-14 定：短对话/长对话/新闻/篇章/讲座五种）。
+# mono=True 为单人独白（新闻/篇章/讲座），False 为男女对话（长对话/短对话）。问题一律开放式无选项 + 10 秒停顿。
+# multi=True 为「多篇独立材料+各1题」（短对话4段各1题），与其余「一篇材料+4题」骨架不同。
+# 声音分工：独白正文 [男]、问题 [女]；对话正文男女交替、问题统一 [女]（考官提问）。
+GENRE_META = {
+    "short":   {"label": "短对话",   "en": "Short Conversations", "mono": False, "multi": True,
+                "zh_req": "4 段彼此独立的简短男女对话，每段 2 至 4 轮、题材各不相同，每段后跟 1 个理解问题",
+                "en_req": "4 short independent conversations, each 2-4 turns between a man [男] and a woman [女] on different everyday topics, each followed by one comprehension question"},
+    "convo":   {"label": "长对话",   "en": "Long Conversation", "mono": False,
+                "zh_req": "两人长对话，男声 [男] 与女声 [女] 交替，围绕同一话题多轮交流",
+                "en_req": "a long conversation between a man [男] and a woman [女], taking turns over several rounds on one topic"},
+    "news":    {"label": "短篇新闻", "en": "News Report",       "mono": True,
+                "zh_req": "短篇新闻播报，主播独白口吻（只用 [男]），含时间、地点、事件等新闻要点",
+                "en_req": "a short news report in a single anchor's voice ([男] only), covering time, place and key facts"},
+    "passage": {"label": "听力篇章", "en": "Passage",           "mono": True,
+                "zh_req": "单人独白篇章（只用 [男]），围绕一个主题叙述或说明，结构完整",
+                "en_req": "a single-speaker passage ([男] only), narrating or explaining one topic with a clear structure"},
+    "lecture": {"label": "讲座/讲话", "en": "Lecture / Talk",     "mono": True,
+                "zh_req": "学术讲座或讲话独白（只用 [男]），观点明确、论证层次清晰",
+                "en_req": "a short academic lecture or talk ([男] only), with a clear point and well-organized argument"},
+}
+# 各难度配套体裁。中文考试五种全开（用户 2026-12-14 定），英语按真题板块配套且都含短对话。首项为默认（保持长对话）。
+LEVEL_GENRE_MAP = {
+    "HSK3 汉语": ["convo", "short", "passage", "news", "lecture"],
+    "HSK4 汉语": ["convo", "short", "passage", "news", "lecture"],
+    "HSK5 汉语": ["convo", "short", "passage", "news", "lecture"],
+    "HSK6 汉语": ["convo", "short", "passage", "news", "lecture"],
+    "HSK 七—九级": ["convo", "short", "lecture", "passage", "news"],
+    "MHK 三级": ["convo", "short", "passage", "news", "lecture"],
+    "MHK 四级": ["convo", "short", "passage", "news", "lecture"],
+    "中考英语": ["short", "convo", "passage"], "高考英语": ["short", "convo", "passage", "news"],
+    "CET-4": ["convo", "short", "news", "passage"], "CET-6": ["convo", "short", "passage", "lecture"],
+    "考研英语 / 复试": ["convo", "short", "lecture", "passage"],
+    "TEM-4 专四": ["news", "short", "convo", "passage"], "TEM-8 专八": ["lecture", "short", "convo", "passage"],
+    "雅思听力": ["convo", "short", "passage", "lecture"], "托福听力": ["lecture", "short", "convo", "passage"],
+}
 
-def ai_generate_listening(topic=None, focus=None, level=None):
-    """调用 Netlify 上的 GLM-4-9B-0414，按指定难度生成一篇听力角色长对话 + 4 个问题（无选项）。
+
+def _clean_question_text(q):
+    """剥离模型在问题文本里重复带上的 问题：/问题N：/Question:/Question N. 前缀。
+    编号与前缀已由代码统一拼装（问题N：/Question N.），这里反复清掉 q 内残留的重复前缀，
+    防止出现「问题1：问题：这位男士…」这种双重前缀。"""
+    q = (q or "").strip()
+    pat = re.compile(r"^(?:问题|Question)\s*(?:\d+\s*)?[.．:：、]\s*", re.I)
+    for _ in range(4):
+        nq = pat.sub("", q, count=1).strip()
+        if nq == q:
+            break
+        q = nq
+    return q
+
+
+def _build_short_script(text, label, zh, gcfg, used_topic):
+    """短对话：4 段独立对话 + 各 1 题。按【对话N】/[Cn]/Conversation N 分段；
+    每段末尾留 3 秒，问题由 [女] 考官朗读 + [停顿10秒]。返回 [(dialogue_lines, question), ...]。"""
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    seg_re = re.compile(
+        r"^(?:【\s*对话\s*[1-4]\s*】|\[\s*C\s*[1-4]\s*\]|"
+        r"(?:Short\s+)?Conversation\s*[1-4]\s*[.．:：]?|对话\s*[1-4]\s*[.．:：]?)$", re.I)
+    # 先按显式段标记切；模型没写标记则整篇算一段（后续靠问题行兜底）
+    groups, cur = [], None
+    for ln in lines:
+        if seg_re.match(ln):
+            cur = []
+            groups.append(cur)
+        elif cur is not None:
+            cur.append(ln)
+    if not groups:
+        groups = [lines]
+    segs = []
+    for g in groups:
+        dlg, qs = [], []
+        for ln in g:
+            plain = re.sub(r"^\[(?:男|女)\]\s*", "", ln).strip()
+            qp = re.match(r"^(?:问题|Question)\s*[:：.．]?\s*(.+)$", plain, re.I)
+            mt = re.match(r"^\[(男|女)\]\s*(.+)$", ln)
+            if qp:                                   # 明确的问题前缀
+                qs.append(_clean_question_text(qp.group(1)))
+            elif mt:                                 # 带角色标记 → 对话行
+                dlg.append("[%s] %s" % (mt.group(1), mt.group(2).strip()))
+            elif re.search(r"[?？]\s*$", plain) and dlg:  # 无标记但以问号结尾 → 问题
+                qs.append(_clean_question_text(plain))
+            elif dlg:
+                dlg.append(plain)
+        if dlg:
+            segs.append((dlg, qs[0] if qs else ""))
+    return segs
+
+
+def ai_generate_listening(topic=None, focus=None, level=None, genre=None, _retry=0):
+    """调用 Netlify 上的 GLM-4-9B-0414，按指定难度 + 体裁生成听力稿 + 问题（无选项）。
     返回 (text, used_topic)。密钥只存在 Netlify 环境变量。
-    输出与 AALTS 录音稿同格式：英文题 Question N. / 中文题 问题N：，每题后统一 [停顿10秒]。"""
+    单篇体裁(convo/news/passage/lecture)：一篇材料 + 4 题；短对话(short)：4 段独立对话 + 各 1 题。
+    声音分工：独白正文 [男] / 对话正文 [男][女] 交替；问题统一 [女]（考官），每题后 [停顿10秒]。"""
     level = (level or "CET-4").strip()
     cfg = LISTENING_LEVELS.get(level) or LISTENING_LEVELS["CET-4"]
     label = level if level in LISTENING_LEVELS else "CET-4"
     zh = cfg["lang"] == "zh"
+    allowed = LEVEL_GENRE_MAP.get(label) or LEVEL_GENRE_MAP["CET-4"]
+    genre = (genre or "").strip()
+    if genre not in GENRE_META or genre not in allowed:
+        genre = allowed[0]
+    gcfg = GENRE_META[genre]
+    mono = gcfg["mono"]
+    multi = gcfg.get("multi", False)
     used_topic = topic or random.choice(LISTENING_TOPICS_ZH if zh else LISTENING_TOPICS_EN)
     focus = (focus or "").strip()
     focus_line = ("\n用户额外要求（必须融入，但不得违反上面的格式）：" + focus) if focus else ""
-    qfmt = "「问题N：问题内容」（N 为 1 到 4）" if zh else '"Question N. question text" (N = 1 to 4)'
-    prompt = (
-        ("你是汉语听力命题专家。" if zh else "你是英语听力命题专家。")
-        + "请编写一篇「" + label + "」难度的听力长对话文字稿。\n"
-        "硬性要求：\n"
-        + ("1. 全部用中文，不要英文说明、不要翻译。\n" if zh
-           else "1. 全部用英文（专有名词/人名除外），不要中文翻译、不要中文说明。\n")
-        + "2. 对话题材：" + used_topic + "。\n"
-        + "3. 只有两位角色，一律交替使用角色标记 [男] 和 [女]（不要 [男1][女1] 等）。"
-        + "每个角色的每一句话单独成行，行首写角色标记，例如："
-        + ("[男] 今天天气真好。\n" if zh else "[男] Hello, how are you?\n")
-        + "4. 对话 " + ("6 至 10 轮，总字数 " if zh else "8 至 12 轮，总词数 ") + cfg["words"]
-        + "，难度符合" + label + "（" + cfg["desc"] + "），内容连贯、情节完整。\n"
-        + "5. 对话结束后另起一段，写 4 个理解问题；每个问题单独成行，格式严格为 " + qfmt
-        + "；问题用疑问代词开头，绝不要给出任何选项（不要 A/B/C/D）、不要答案。\n"
-        + "6. 每行末尾都不要写任何 [停顿...] 标记；也不要写标题、Directions、说明、编号列表、"
-          "markdown 或代码块。只输出「带角色标记的对话」+「4 个问题」两部分，中间空一行。"
-        + focus_line + "\n"
-        "现在直接输出文稿："
-    )
+    g_req = gcfg["zh_req"] if zh else gcfg["en_req"]
+
+    if multi:
+        # 短对话：4 段独立小对话，每段 2-4 轮 + 1 个问题。让 AI 用「【对话N】」分段，代码统一加编号/停顿/考官标记。
+        qfmt = "「问题：问题内容」" if zh else '"Question: question text"'
+        prompt = (
+            ("你是汉语听力命题专家。" if zh else "你是英语听力命题专家。")
+            + "请编写「" + label + "」难度的 4 段独立短对话（short conversations）听力文字稿。\n"
+            "硬性要求：\n"
+            + ("1. 全部用中文，不要英文说明、不要翻译。\n" if zh
+               else "1. Output EVERYTHING in English. NEVER use any Chinese character anywhere "
+                    "(except inside the role tag [男]). No translation, no Chinese explanation.\n")
+            + "2. 题材：" + used_topic + "。4 段对话场景各不相同，都是简短日常交流。\n"
+            + ("3. 恰好写 4 段。每段开头独占一行写分隔标记【对话1】【对话2】【对话3】【对话4】。\n"
+               "4. 每段是男女两人对话，交替用 [男] 和 [女]，每句单独成行、行首写角色标记；每段 2 至 4 轮。\n"
+               "5. 每段最后另起一行写 1 个理解问题，格式严格为 " + qfmt
+               + "；疑问词开头、开放式作答，不要选项、不要答案；问题从考官视角针对该段考点设计，"
+                 "不要照抄对话里的原话，每个问题只写一个问句。\n"
+               if zh else
+               "3. Write EXACTLY 4 conversations. Start each with its own line marker [C1], [C2], [C3], [C4].\n"
+               "4. Each conversation is between a man [男] and a woman [女], alternating, each sentence on its own "
+               "line starting with the role tag; 2 to 4 turns per conversation.\n"
+               "5. After each conversation write ONE comprehension question on its own line, format " + qfmt
+               + "; start with a wh-word, open-ended, no options, no answers. Design each question from an "
+                 "examiner's perspective to test comprehension — NEVER copy any line spoken in the conversation. "
+                 "Write only ONE question sentence per item (no dialogue filler like 'That sounds great.').\n")
+            + "6. 每行末尾都不要写任何 [停顿...] 标记；也不要写标题、Directions、说明、编号列表、"
+              "markdown 或代码块。"
+            + focus_line + "\n"
+            "现在直接输出文稿："
+        )
+    else:
+        qfmt = "「问题N：问题内容」（N 为 1 到 4）" if zh else '"Question N. question text" (N = 1 to 4)'
+        if mono:
+            r3 = ("3. 这是独白体裁，只用 [男] 一个角色标记（不要 [女]、不要 [男1] 等）。"
+                  "每一句单独成行，行首写 [男]，例如：[男] 今天天气真好。\n") if zh else (
+                  "3. This is a monologue. Use ONLY the [男] role tag (never [女], never [男1]). "
+                  "Put each sentence on its own line starting with [男], e.g. [男] Good morning, everyone.\n")
+            r4 = "4. 全文 " if zh else "4. Total "
+            r4 += ("6 至 10 句，总字数 " if zh else "8 to 12 sentences, total ") + cfg["words"] + ("。\n" if zh else " words.\n")
+        else:
+            r3 = ("3. 只有两位角色，一律交替使用角色标记 [男] 和 [女]（不要 [男1][女1] 等）。"
+                  "每个角色的每一句话单独成行，行首写角色标记，例如：[男] 今天天气真好。\n") if zh else (
+                  "3. Only two speakers. Use [男] and [女] alternately (never [男1][女1]). "
+                  "Put each speaker's every sentence on its own line starting with the tag, e.g. [男] Hello, how are you?\n")
+            r4 = "4. 对话 " if zh else "4. "
+            r4 += ("6 至 10 轮，总字数 " if zh else "8 to 12 turns, total ") + cfg["words"] + ("。\n" if zh else " words.\n")
+        role_rule = r3 + r4
+        prompt = (
+            ("你是汉语听力命题专家。" if zh else "你是英语听力命题专家。")
+            + "请编写一篇「" + label + "」难度、「" + gcfg["label"] + "」体裁的听力文字稿。\n"
+            "硬性要求：\n"
+            + ("1. 全部用中文，不要英文说明、不要翻译。\n" if zh
+               else "1. Output EVERYTHING in English. NEVER use any Chinese character anywhere "
+                    "(except inside the role tag [男]). No translation, no Chinese explanation.\n")
+            + "2. 体裁：" + g_req + "。题材：" + used_topic + "。\n"
+            + role_rule
+            + "5. 正文结束后另起一段，写 4 个理解问题；每个问题单独成行，格式严格为 " + qfmt
+            + "；问题用疑问词开头，开放式作答，绝不要给出任何选项（不要 A/B/C/D）、不要答案。"
+              "问题从考官视角针对全文考点重新设计，绝不可照搬正文里角色说过的任何句子（包括其中的提问）；"
+              "每个问题只写一个问句，不要加 'That sounds great.' 之类对话回应前缀。\n"
+            + "6. 每行末尾都不要写任何 [停顿...] 标记；也不要写标题、Directions、说明、编号列表、"
+              "markdown 或代码块。只输出「带角色标记的正文」+「4 个问题」两部分，中间空一行。"
+            + focus_line + "\n"
+            "现在直接输出文稿："
+        )
     payload = json.dumps({
         "model": "THUDM/GLM-4-9B-0414",
         "provider": "siliconflow",
@@ -607,14 +754,71 @@ def ai_generate_listening(topic=None, focus=None, level=None):
     text = re.sub(r"^(好的|以下是|Here is|Sure)[^\n]*\n+", "", text, flags=re.I).strip()
     if not re.search(r"\[(男|女)\]", text):
         raise RuntimeError("AI 返回内容缺少角色标记，请重试")
+    # 防中英混杂：剥掉角色标记后，英文稿不该出现任何中文字符（实例：Go to the改签柜台）。
+    # 命中就换题材重试一次（9B 偶发，重试基本能出纯英文）。中文稿反过来：不该出现成段英文单词。
+    body_probe = re.sub(r"\[(?:男|女|停顿[^\]]*)\]", "", text)
+    mixed = bool(re.search(r"[\u4e00-\u9fff]", body_probe)) if not zh else bool(re.search(r"[A-Za-z]{4,}\s+[A-Za-z]{4,}\s+[A-Za-z]{4,}", body_probe))
+    if mixed and _retry < 1:
+        return ai_generate_listening(None, focus, level, genre, _retry=1)  # 换题材重试，保留用户 focus/体裁
+
+    # ---------- 短对话：4 段独立对话 + 各 1 题，骨架单独拼装 ----------
+    if multi:
+        segs = _build_short_script(text, label, zh, gcfg, used_topic)
+        # 模型偶尔少写一段：不足 4 段则重试一次（换题材）
+        if len(segs) < 4 and _retry < 1:
+            return ai_generate_listening(None, focus, level, genre, _retry=1)
+        if len(segs) < 4:
+            raise RuntimeError("AI 只返回了 %d 段短对话（应为 4 段），请重试" % len(segs))
+        segs = segs[:4]
+        now = time.strftime("%Y/%m/%d %H:%M:%S")
+        head = [
+            "CreativeLearner · AALTS 录音文字稿",
+            "难度：%s    生成时间：%s" % (label, now),
+            "说明：[男]/[女] 为角色标签，问题由女声朗读；[停顿N秒] 为停顿符号，可直接导入 CreativeLearner TTS 软件生成 MP3。",
+            "",
+        ]
+        g_en = gcfg["en"]
+        if zh:
+            body = [label, "第一大题：" + gcfg["label"]]
+        else:
+            body = [
+                "Section One. " + g_en,
+                "Directions: In this section, you will hear 4 short conversations. At the end of each conversation, "
+                "one question will be asked about what was said. Both the conversation and the question will be "
+                "spoken only once. After each question, you will have 10 seconds to answer.",
+            ]
+        for i, (dlg, q) in enumerate(segs):
+            d = list(dlg)
+            d[-1] += " [停顿3秒]"            # 每段对话末尾留 3 秒
+            body += ["", ("第%d段" % (i + 1) if zh else g_en + " %d" % (i + 1))] + d
+            if not q:                          # 兜底问题，保证每段都有题
+                q = ("这段话主要讲了什么？" if zh else "What is the conversation mainly about?")
+            body.append(("[女] 问题%d：%s [停顿10秒]" if zh else "[女] Question %d. %s [停顿10秒]") % (i + 1, q))
+        body += ["", ("本部分测试结束。" if zh else "This is the End of the Test.")]
+        return "\n".join(head + body), used_topic
 
     # 把模型原文拆成「对话行」与「4 个问题」两部分。格式骨架与停顿标记一律由代码拼装，
     # 不再指望 9B 模型自己写对 Question N. / 问题N： / [停顿10秒]。
     qre = re.compile(r"^(?:问题|Question)\s*(\d+)\s*[.．:：、]?\s*(.+)$", re.I)
     rre = re.compile(r"^\[(男|女)\]\s*(.+)$")
-    dialogue, questions, in_q = [], [], False
+    # 独白体裁模型常把整篇写成一段：要么多个 [男] 连写，要么只在开头写一个 [男]。
+    # 两种情况都先规范化：按角色标记切开；若某段只有一个标记却含多句，按句末标点切开并各补 [男]。
+    lines = []
     for ln in text.splitlines():
-        ln = ln.strip()
+        parts = re.split(r"(?=\[(?:男|女)\])", ln.strip()) if re.search(r"\[(?:男|女)\]", ln) else [ln.strip()]
+        for p in parts:
+            p = p.strip()
+            if not p:
+                continue
+            tagm = re.match(r"^\[(男|女)\]\s*(.+)$", p, re.S)
+            if tagm and mono:
+                # 独白：把这一段里的多句切开，每句补同一个角色标记
+                subs = [s.strip() for s in re.split(r"(?<=[.!?。！？])\s+", tagm.group(2)) if s.strip()]
+                lines.extend("[%s] %s" % (tagm.group(1), s) for s in subs) if len(subs) > 1 else lines.append(p)
+            else:
+                lines.append(p)
+    dialogue, questions, in_q = [], [], False
+    for ln in lines:
         if not ln:
             continue
         m = rre.match(ln)
@@ -630,11 +834,11 @@ def ai_generate_listening(topic=None, focus=None, level=None):
             questions[-1] += ln  # 问题换行续接
         elif not in_q:
             dialogue.append(ln)  # 对话里模型偶尔漏写角色标记，也收进来
-    questions = [re.sub(r"\[停顿[^\]]*\]", "", q).strip() for q in questions[:4]]
+    questions = [_clean_question_text(re.sub(r"\[停顿[^\]]*\]", "", q)) for q in questions[:4]]
     # 模型没按 Question N. 格式写时，退一步：问题段里带 ? / ？ 的行也算
     if len(questions) < 4:
         tail = [l.strip() for l in text.splitlines() if l.strip() and re.search(r"[?？]$", l.strip())]
-        questions = [re.sub(r"^\[(?:男|女)\]\s*", "", q).strip() for q in tail[-4:]]
+        questions = [_clean_question_text(re.sub(r"^\[(?:男|女)\]\s*", "", q)) for q in tail[-4:]]
     if len(dialogue) < 4 or len(questions) < 4:
         raise RuntimeError("AI 返回内容不完整（对话 %d 行 / 问题 %d 个），请重试"
                            % (len(dialogue), len(questions)))
@@ -646,23 +850,24 @@ def ai_generate_listening(topic=None, focus=None, level=None):
     head = [
         "CreativeLearner · AALTS 录音文字稿",
         "难度：%s    生成时间：%s" % (label, now),
-        "说明：[男]/[女] 为角色标签，独白不加标签；[停顿N秒] 为停顿符号，可直接导入 CreativeLearner TTS 软件生成 MP3。",
+        "说明：[男]/[女] 为角色标签，正文按体裁朗读、问题由女声朗读；[停顿N秒] 为停顿符号，可直接导入 CreativeLearner TTS 软件生成 MP3。",
         "",
     ]
+    g_label, g_en = gcfg["label"], gcfg["en"]
     if zh:
-        body = [label, "第一大题：", "第一篇"] + dialogue + [
+        body = [label, "第一大题：" + g_label, "第一篇"] + dialogue + [
             "", "第 1 至 %d 题基于你刚听到的材料。" % n,
-        ] + ["问题%d： %s [停顿10秒]" % (i + 1, q) for i, q in enumerate(questions)]
+        ] + ["[女] 问题%d： %s [停顿10秒]" % (i + 1, q) for i, q in enumerate(questions)]
     else:
         body = [
-            "Section One. Long Conversation",
-            "Directions: In this section, you will hear 1 long conversation followed by %d questions. "
-            "The conversation and the questions will be spoken only once. "
-            "After each question, choose the best answer from the four choices marked A), B), C) and D)." % n,
-            "Long Conversation 1",
+            "Section One. " + g_en,
+            "Directions: In this section, you will hear 1 " + g_en.lower() + " followed by %d questions. "
+            "The recording and the questions will be spoken only once. "
+            "After each question, you will have 10 seconds to answer." % n,
+            g_en + " 1",
         ] + dialogue + [
-            "", "Questions 1 to %d are based on the conversation you have just heard." % n,
-        ] + ["Question %d. %s [停顿10秒]" % (i + 1, q) for i, q in enumerate(questions)]
+            "", "Questions 1 to %d are based on the material you have just heard." % n,
+        ] + ["[女] Question %d. %s [停顿10秒]" % (i + 1, q) for i, q in enumerate(questions)]
     body += ["", "This is the End of the Test."]
     return "\n".join(head + body), used_topic
 
@@ -821,7 +1026,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self._voices_payload())  # 允许 POST 便于跨域预检省事
             if path == "/api/ai-generate":
                 body = self._read_json()
-                text, topic = ai_generate_listening(body.get("topic"), body.get("focus"), body.get("level"))
+                text, topic = ai_generate_listening(body.get("topic"), body.get("focus"), body.get("level"), body.get("genre"))
                 return self._json({"ok": True, "text": text, "topic": topic})
             if path == "/export/zip":
                 return self._export_zip(self._read_json())

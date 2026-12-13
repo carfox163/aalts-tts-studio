@@ -116,14 +116,14 @@ AALTS「导出录音稿」得到的 txt 里带标记，控制台会全部解析�
 
 | 角色 | 中文 | 英文 |
 |---|---|---|
-| 男 | Yunyang (zh-CN) | Andrew (en-US) |
-| 女 | Xiaoxiao (zh-CN) | Ava (en-US) |
-| 男1 | Yunjian (zh-CN) | Brian (en-US) |
-| 女1 | Xiaoyi (zh-CN) | Emma (en-US) |
+| 男 | Yunyang (zh-CN) | Ryan (en-GB) |
+| 女 | Xiaoxiao (zh-CN) | Emma (en-US) |
+| 男1 | Yunjian (zh-CN) | Eric (en-US) |
+| 女1 | Xiaoyi (zh-CN) | Ava (en-US) |
 | 男2 | Yunxi (zh-CN) | Guy (en-US) |
 | 女2 | HsiaoChen (zh-TW) | Jenny (en-US) |
-| 男3 | Yunxia (zh-CN，少年音) | Christopher (en-US) |
-| 女3 | HsiaoYu (zh-TW) | Aria (en-US) |
+| 男3 | Yunxia (zh-CN) | BrianMultilingual (en-US) |
+| 女3 | HsiaoYu (zh-TW) | AvaMultilingual (en-US) |
 
 8 个角色的中/英文音色**互不重复**（已单测校验），定制结果存 localStorage，换机器要重新配。点「恢复推荐默认」可一键还原。
 
