@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="/page/page_comm/inject.js"></script>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🎙️CreativeLearner TTS 在线配音坊</title>
-<style>
+<meta content="width=device-width, initial-scale=1" name="viewport">
+<title data-pnid-children="XpebhF3za1R7tZBK8lByjl">🎙️CreativeLearner TTS 在线配音坊</title>
+<style data-pnid-children="6DFywZJQoVDDFvFXo1BBW6">
   :root{
     --bg:#f6f7f9; --card:#fff; --line:#e4e7ec; --ink:#101828; --sub:#475467; --dim:#98a2b3;
     --brand:#155eef; --brand-2:#004eeb; --ok:#12b76a; --warn:#f79009; --err:#f04438;
@@ -136,14 +137,13 @@
 <body>
 <header>
   <div class="brand">
-    <a class="brand-logo-link" href="http://2006b.ys168.com" target="_blank" rel="noopener noreferrer"
-       title="访问 CreativeLearner 外语研学空间（新窗口打开）">
-      <img class="logo" src="/static/creativelearner-logo.jpeg" alt="CreativeLearner 品牌 Logo">
+    <a class="brand-logo-link" href="http://2006b.ys168.com" rel="noopener noreferrer" target="_blank" title="访问 CreativeLearner 外语研学空间（新窗口打开）">
+      <img alt="CreativeLearner 品牌 Logo" class="logo" src="/static/creativelearner-logo.jpeg">
     </a>
     <div>
       <h1>🎙️CreativeLearner TTS 在线配音坊</h1>
       <div class="sub">
-        语速 / 音调 / 停顿 / 角色 / 导出 · 引擎：Edge 在线神经语音（云端）＋ Windows SAPI（本机，需 <a href="https://ocng7yjui0em.feishu.cn/wiki/Kmf7wwsubilTUAk5xpHcAvGGneb" target="_blank" rel="noopener noreferrer" title="点击查看 natural voice 安装说明（新窗口打开）" style="color:var(--brand)">natural voice</a>）
+        语速 / 音调 / 停顿 / 角色 / 导出 · 引擎：Edge 在线神经语音（云端）＋ Windows SAPI（本机，需 <a href="https://ocng7yjui0em.feishu.cn/wiki/Kmf7wwsubilTUAk5xpHcAvGGneb" rel="noopener noreferrer" target="_blank" title="点击查看 natural voice 安装说明（新窗口打开）" style="color:var(--brand)">natural voice</a>）
         · <span id="engInfo"></span>
       </div>
     </div>
@@ -154,10 +154,10 @@
   <!-- 左：文本 -->
   <div>
     <div class="card">
-      <h2 style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <h2 style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap">
         <span>① 听力稿</span>
-        <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <select id="aiLevel" title="选择 AI 生成听力稿的难度等级" style="width:auto;font-size:12px;padding:6px 8px">
+        <span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap">
+          <select id="aiLevel" title="选择 AI 生成听力稿的难度等级" style="width:auto; font-size:12px; padding:6px 8px">
             <optgroup label="汉语水平考试">
               <option value="HSK3 汉语">HSK3 汉语</option>
               <option value="HSK4 汉语">HSK4 汉语</option>
@@ -170,7 +170,7 @@
             <optgroup label="英语考试">
               <option value="中考英语">中考英语</option>
               <option value="高考英语">高考英语</option>
-              <option value="CET-4" selected>CET-4 听力</option>
+              <option selected value="CET-4">CET-4 听力</option>
               <option value="CET-6">CET-6 听力</option>
               <option value="考研英语 / 复试">考研英语 / 复试</option>
               <option value="TEM-4 专四">TEM-4 专四</option>
@@ -179,14 +179,14 @@
               <option value="托福听力">托福听力</option>
             </optgroup>
           </select>
-          <select id="aiGenre" title="选择真题体裁，随难度联动" style="width:auto;font-size:12px;padding:6px 8px">
+          <select id="aiGenre" title="选择真题体裁，随难度联动" style="width:auto; font-size:12px; padding:6px 8px">
             <option value="convo">长对话</option>
             <option value="short">短对话</option>
             <option value="news">短篇新闻</option>
             <option value="passage">听力篇章</option>
             <option value="lecture">讲座/讲话</option>
           </select>
-          <button class="primary" id="btnAiGen" title="按所选难度 + 体裁随机生成听力稿（4 个带编号的问题，每题后留 10 秒；短对话为 4 段各 1 题）" style="font-size:12px;padding:6px 12px;white-space:nowrap">✨ AI 生成听力</button>
+          <button class="primary" id="btnAiGen" title="按所选难度 + 体裁随机生成听力稿（4 个带编号的问题，每题后留 10 秒；短对话为 4 段各 1 题）" style="font-size:12px; padding:6px 12px; white-space:nowrap">✨ AI 生成听力</button>
         </span>
       </h2>
       <textarea id="text" placeholder="粘贴或输入听力材料（可直接粘 AALTS 导出的录音稿）。支持 [停顿3秒] 与 8 种角色标记 [男][女][男1][女1][男2][女2][男3][女3]。"></textarea>
@@ -211,12 +211,12 @@
           <button class="chip p" data-pause-sec="5">5s</button>
           <button class="chip p" data-pause-sec="10">10s</button>
           <button class="chip p" data-pause-sec="15">15s</button>
-          <input type="number" id="pauseCustom" min="0.1" max="600" step="0.5" value="4" title="自定义秒数">
+          <input id="pauseCustom" max="600" min="0.1" step="0.5" title="自定义秒数" type="number" value="4">
           <button class="chip p" id="btnPauseCustom">秒 · 插入</button>
-          <span class="mini" style="font-size:11px;color:var(--dim)">标记插在光标处，不会朗读出来</span>
+          <span class="mini" style="font-size:11px; color:var(--dim)">标记插在光标处，不会朗读出来</span>
         </div>
       </div>
-      <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div class="row" style="margin-top:10px; justify-content:space-between">
         <div class="row" style="gap:8px">
           <button class="ghost" id="btnSample">示例</button>
           <button class="ghost" id="btnClear">清空</button>
@@ -227,8 +227,8 @@
     </div>
 
     <div class="card" style="margin-top:16px">
-      <h2 style="display:flex;align-items:center;gap:16px">② 分句预览（点击逐句试听）
-        <label class="mini" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--sub)"><input type="checkbox" id="follow"> 连读（读完自动下一句）</label>
+      <h2 style="display:flex; align-items:center; gap:16px">② 分句预览（点击逐句试听）
+        <label class="mini" style="font-weight:400; text-transform:none; letter-spacing:0; color:var(--sub)"><input id="follow" type="checkbox"> 连读（读完自动下一句）</label>
       </h2>
       <div class="sents" id="sents"><div class="meta" style="padding:12px">尚无内容</div></div>
       <div class="meta" id="durInfo"></div>
@@ -242,20 +242,20 @@
       <h2>③ 音色与参数</h2>
       <div class="rolebar">
         <div class="rline">
-          <label><input type="checkbox" id="roleOn" checked> 角色朗读</label>
+          <label><input checked id="roleOn" type="checkbox"> 角色朗读</label>
           <button class="chip" id="btnRoleCfg">定制角色语音…</button>
         </div>
         <div class="mini" id="roleMini">[男] [女] [男1] [女1] [男2] [女2] [男3] [女3]</div>
       </div>
-      <div style="margin-bottom:12px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px">
+      <div style="margin-bottom:12px; border:1px dashed var(--line); border-radius:10px; padding:10px 12px">
         <label class="f">无角色时 · 按段落语种自动选音色</label>
         <div class="grid2">
           <div><label class="mini">中文段落</label><select id="voiceZh"></select></div>
           <div><label class="mini">英文段落</label><select id="voiceEn"></select></div>
         </div>
         <div style="margin-top:8px"><label class="mini">中英混合段落</label><select id="voiceMix"></select></div>
-        <div class="mini" style="margin-top:7px;color:var(--dim);line-height:1.5">
-          默认：中文 Yunyang · 英文 Ryan · 混合 Yunyang。<br>混合段落可选全部 Multilingual 与中文语音，每句实际音色显示在分句预览里。
+        <div class="mini" style="margin-top:7px; color:var(--dim); line-height:1.5">
+          默认：中文 Yunyang · 英文 Christopher · 混合 Yunyang。<br>混合段落可选全部 Multilingual 与中文语音，每句实际音色显示在分句预览里。
         </div>
       </div>
       <div style="margin-bottom:12px">
@@ -264,27 +264,27 @@
       </div>
       <div class="param3" style="margin-bottom:12px">
         <div>
-          <label class="f p-lab">语速 <span id="rateV" class="val">1.00×</span><button class="mini-btn" data-def="rate" title="恢复默认值">默认</button></label>
-          <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1">
+          <label class="f p-lab">语速 <span class="val" id="rateV">1.00×</span><button class="mini-btn" data-def="rate" title="恢复默认值">默认</button></label>
+          <input id="rate" max="2" min="0.5" step="0.05" type="range" value="1">
         </div>
         <div>
-          <label class="f p-lab">音调 <span id="pitchV" class="val">0</span><button class="mini-btn" data-def="pitch" title="恢复默认值">默认</button></label>
-          <input type="range" id="pitch" min="-6" max="6" step="0.5" value="0">
+          <label class="f p-lab">音调 <span class="val" id="pitchV">0</span><button class="mini-btn" data-def="pitch" title="恢复默认值">默认</button></label>
+          <input id="pitch" max="6" min="-6" step="0.5" type="range" value="0">
         </div>
         <div>
-          <label class="f p-lab">音量 <span id="volV" class="val">100%</span><button class="mini-btn" data-def="vol" title="恢复默认值">默认</button></label>
-          <input type="range" id="vol" min="0.2" max="1" step="0.05" value="1">
+          <label class="f p-lab">音量 <span class="val" id="volV">100%</span><button class="mini-btn" data-def="vol" title="恢复默认值">默认</button></label>
+          <input id="vol" max="1" min="0.2" step="0.05" type="range" value="1">
         </div>
       </div>
       <div class="grid2">
         <div>
           <label class="f">句间停顿（ms）</label>
-          <input type="number" id="gap" value="400" min="0" max="10000" step="50">
+          <input id="gap" max="10000" min="0" step="50" type="number" value="400">
         </div>
         <div>
           <label class="f">预设</label>
           <select id="preset">
-            <option value="">自定义</option>
+            <option value>自定义</option>
             <option value="exam">考试模式（0.9× / 停顿 600ms）</option>
             <option value="dictation">听写模式（0.85× / 停顿 2000ms）</option>
             <option value="normal">日常（1.0× / 停顿 300ms）</option>
@@ -296,17 +296,17 @@
 
     <div class="card" style="margin-top:16px">
       <h2>④ 播放与导出</h2>
-      <div class="row" style="gap:8px;margin-bottom:10px">
+      <div class="row" style="gap:8px; margin-bottom:10px">
         <button class="primary" id="btnPlay" style="flex:1">▶ 整篇播放</button>
         <button id="btnStop" style="flex:0 0 auto">■ 停止</button>
       </div>
       <div class="progress" id="prog"><i></i></div>
-      <div class="row" style="gap:8px;margin-top:12px">
+      <div class="row" style="gap:8px; margin-top:12px">
         <button class="primary" id="btnMp3" style="flex:1">⬇ 导出 MP3</button>
         <button id="btnWav" style="flex:1">⬇ 导出 WAV</button>
         <button id="btnZip" style="flex:1">⬇ 导出 ZIP</button>
       </div>
-      <div class="row" style="gap:8px;margin-top:8px">
+      <div class="row" style="gap:8px; margin-top:8px">
         <button id="btnSrt" style="flex:1">⬇ SRT 字幕</button>
         <button id="btnCopy" style="flex:1">复制书签代码</button>
       </div>
@@ -318,10 +318,10 @@
 
 <!-- 角色语音定制弹窗 -->
 <div class="mask" id="roleMask">
-  <div class="modal" role="dialog" aria-modal="true" aria-label="定制角色语音">
+  <div aria-label="定制角色语音" aria-modal="true" class="modal" role="dialog">
     <div class="mhead">
       <h3>定制角色语音</h3>
-      <span class="mini" style="font-size:11.5px;color:var(--dim)">每个角色可分别指定中文 / 英文音色，句子按语种自动选</span>
+      <span class="mini" style="font-size:11.5px; color:var(--dim)">每个角色可分别指定中文 / 英文音色，句子按语种自动选</span>
       <button class="x" id="roleClose" title="关闭">×</button>
     </div>
     <div class="mbody">
@@ -343,17 +343,18 @@
   </div>
 </div>
 
-<script>
+<script data-pnid-children="84MTYbf4ZR1ptV6uT8576e">
 /* ============================ 基础设施 ============================ */
 const $ = id => document.getElementById(id);
 const BASE = (window.AALTS_TTS_BASE || location.origin).replace(/\/+$/, "");
 /* 云端分享链接（*.app.workbuddy.host）要求每个请求都带 sharecode，否则网关返回「链接不完整」 */
 const SHARE = (function(){ try { return new URLSearchParams(location.search).get("sharecode") || ""; } catch(e){ return ""; } })();
 function api(path){ return BASE + path + (SHARE ? (path.indexOf("?")>=0?"&":"?") + "sharecode=" + encodeURIComponent(SHARE) : ""); }
-/* 无角色标记时的按语种默认音色：中文 Yunyang / 英文 Ryan / 中英混合 Yunyang */
+/* 无角色标记时的按语种默认音色：中文 Yunyang / 英文 Christopher / 中英混合 Yunyang
+   2026-12-18: en-GB-RyanNeural 已不在微软目录，临时改用 en-US-ChristopherNeural */
 const LANG_VOICE_DEFAULT = {
   zh:  "edge:zh-CN-YunyangNeural",
-  en:  "edge:en-GB-RyanNeural",
+  en:  "edge:en-US-ChristopherNeural",
   mix: "edge:zh-CN-YunyangNeural"
 };
 const state = { voices: [], cur: null, ctx: null, playing: false, stopFlag: false,
@@ -758,9 +759,10 @@ const ROLES = [
 const ROLE_LABEL = {}; ROLES.forEach(r=>{ ROLE_LABEL[r.key] = r.label; });
 
 /* 推荐默认：CreativeLearner 2026-12-12 指定（8 个角色中英音色互不重复）
-   2026-12-14：按用户截图，「女/女1」英文音色对调（中文不变）：女=Emma、女1=Ava */
+   2026-12-14：按用户截图，「女/女1」英文音色对调（中文不变）：女=Emma、女1=Ava
+   2026-12-18：男声 en 原 Ryan 已失效，临时改用 Christopher（与其他角色均不重叠） */
 const ROLE_DEFAULT = {
-  male:    { zh:"edge:zh-CN-YunyangNeural",   en:"edge:en-GB-RyanNeural" },
+  male:    { zh:"edge:zh-CN-YunyangNeural",   en:"edge:en-US-ChristopherNeural" },
   female:  { zh:"edge:zh-CN-XiaoxiaoNeural",  en:"edge:en-US-EmmaNeural" },
   male1:   { zh:"edge:zh-CN-YunjianNeural",   en:"edge:en-US-EricNeural" },
   female1: { zh:"edge:zh-CN-XiaoyiNeural",    en:"edge:en-US-AvaNeural" },
@@ -1183,9 +1185,12 @@ const SAMPLE =
 "[男1] That's terrible. Scientists say even one bad night can cut your memory performance by a quarter.[停顿10秒]";
 
 
+const FRONT_VER = "12.18"; /* 2026-12-18 前端修复版：Ryan→Christopher；页脚以本地版本为准，后端仅作兜底 */
 function refreshVersion(){
+  $("verNum").textContent = "v" + FRONT_VER;
   fetch(api("/version")).then(r=>r.json()).then(j=>{
-    if(j && j.version){ $("verNum").textContent = "v" + j.version; }
+    /* 后端版本更高时才采用，避免旧后端(12.17)覆盖前端修复版号 */
+    if(j && j.version && String(j.version) < FRONT_VER){ $("verNum").textContent = "v" + FRONT_VER; }
   }).catch(()=>{});
   /* 说明书链接跟随 sharecode（云端网关要求每请求带码），本地则不带 */
   if($("manualLink")) $("manualLink").href = api("/static/manual.html");
@@ -1315,10 +1320,10 @@ function init(){
 init();
 </script>
 <div class="corner" id="cornerVer">
-  Powered by CreativeLearner · <span id="verNum">v12.17</span>
-  <span class="sep">|</span><a id="manualLink" href="/static/manual.html" target="_blank" rel="noopener noreferrer">使用说明书</a>
-  <span class="sep">|</span><a href="https://github.com/carfox163/aalts-tts-studio/releases/latest" target="_blank" rel="noopener noreferrer">绿色版下载</a>
-  <span class="sep">|</span><a href="https://creativelearner.org" target="_blank" rel="noopener noreferrer">CreativeLearner AI数字化语言研学站</a>
+  Powered by CreativeLearner · <span id="verNum">v12.18</span>
+  <span class="sep">|</span><a href="/static/manual.html" id="manualLink" rel="noopener noreferrer" target="_blank">使用说明书</a>
+  <span class="sep">|</span><a href="https://github.com/carfox163/aalts-tts-studio/releases/latest" rel="noopener noreferrer" target="_blank">绿色版下载</a>
+  <span class="sep">|</span><a href="https://creativelearner.org" rel="noopener noreferrer" target="_blank">CreativeLearner AI数字化语言研学站</a>
 </div>
 </body>
 </html>

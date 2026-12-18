@@ -30,7 +30,7 @@
 
 **判断依据**：AALTS 是**浏览器里的听力训练工具**，要求是「点一下就出声、能调速、能控停顿、能导出成品音频」，
 而不是做声音克隆或情感演绎。本地大模型（CosyVoice/IndexTTS）要 GPU、要 5–10 秒预热、要维护 Python 环境，
-对「给学生练听力」这个场景是负收益。**edge-tts 的音质就是 Edge 朗读的音质**（Yunyang/Xiaoxiao/Ryan/Ava），
+对「给学生练听力」这个场景是负收益。**edge-tts 的音质就是 Edge 朗读的音质**（Yunyang/Xiaoxiao/Christopher/Ava），
 单句 1.5–2.5 秒出音频，参数直接在合成阶段生效，且天然中英双语。
 
 `NaturalVoiceSAPIAdapter` 的本质是**把 Edge/Azure 自然语音桥接成 SAPI5 引擎**（用的还是同一批云端语音，
@@ -84,7 +84,7 @@ python server.py --no-browser    :: 不自动开浏览器
 以后打开就自带 TTS 通道，不用点书签。给同学用则不建议——他们本机没有 `server.py`，脚本会静默失败（原生朗读照常可用）。
 
 ### 注入后 AALTS 的行为
-- 音色下拉里会出现 `Yunyang / Xiaoxiao / Ryan / Ava…`（名字带 `Online (Natural)`），AALTS 原有的「按角色自动匹配」正则直接命中，男声/女声分配不变；
+- 音色下拉里会出现 `Yunyang / Xiaoxiao / Christopher / Ava…`（名字带 `Online (Natural)`），AALTS 原有的「按角色自动匹配」正则直接命中，男声/女声分配不变；
 - AALTS 的「语速」滑杆 → 传给合成引擎（真正的变速，不是播放拉伸）；
 - AALTS 给男声/女声设的 0.92 / 1.1 音高比 → 换算成 ±1.5 半音传给引擎；
 - 「暂停/继续/停止/单句重听/精听两遍/听写 10 秒间隔」全部保持原来的逻辑，只是换了发声器；
@@ -116,7 +116,7 @@ AALTS「导出录音稿」得到的 txt 里带标记，控制台会全部解析�
 
 | 角色 | 中文 | 英文 |
 |---|---|---|
-| 男 | Yunyang (zh-CN) | Ryan (en-GB) |
+| 男 | Yunyang (zh-CN) | Christopher (en-US) |
 | 女 | Xiaoxiao (zh-CN) | Emma (en-US) |
 | 男1 | Yunjian (zh-CN) | Eric (en-US) |
 | 女1 | Xiaoyi (zh-CN) | Ava (en-US) |
