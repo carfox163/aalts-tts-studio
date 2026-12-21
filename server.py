@@ -83,7 +83,7 @@ def _read_version():
             return v
     except Exception:
         pass
-    return "12.18"
+    return "12.19"
 
 
 VERSION = _read_version()

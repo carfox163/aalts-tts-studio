@@ -991,12 +991,56 @@ function isSupportedVoice(v){
   return /^(zh|en|yue|cmn)([-_]|$)/.test(lang);
 }
 
+/* 兜底音色表：万一 /voices 拉取失败、超时或返回空，用它保证音色下拉永不空白。
+   全部为微软官方在线音色，id 与后端一致；中文用云扬/晓晓，英文用 Christopher/Emma。 */
+const FALLBACK_VOICES = [
+  {id:"edge:zh-CN-YunyangNeural",  name:"Microsoft Yunyang Online (Natural) - Chinese (Mainland)",  lang:"zh-CN", engine:"edge", short:"zh-CN-YunyangNeural"},
+  {id:"edge:zh-CN-XiaoxiaoNeural", name:"Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)",  lang:"zh-CN", engine:"edge", short:"zh-CN-XiaoxiaoNeural"},
+  {id:"edge:zh-CN-XiaoyiNeural",   name:"Microsoft Xiaoyi Online (Natural) - Chinese (Mainland)",    lang:"zh-CN", engine:"edge", short:"zh-CN-XiaoyiNeural"},
+  {id:"edge:zh-CN-YunxiNeural",    name:"Microsoft Yunxi Online (Natural) - Chinese (Mainland)",     lang:"zh-CN", engine:"edge", short:"zh-CN-YunxiNeural"},
+  {id:"edge:en-US-ChristopherNeural", name:"Microsoft Christopher Online (Natural) - English (United States)", lang:"en-US", engine:"edge", short:"en-US-ChristopherNeural"},
+  {id:"edge:en-US-EmmaNeural",     name:"Microsoft Emma Online (Natural) - English (United States)", lang:"en-US", engine:"edge", short:"en-US-EmmaNeural"},
+  {id:"edge:en-US-AvaNeural",      name:"Microsoft Ava Online (Natural) - English (United States)",  lang:"en-US", engine:"edge", short:"en-US-AvaNeural"},
+  {id:"edge:en-US-AndrewNeural",   name:"Microsoft Andrew Online (Natural) - English (United States)", lang:"en-US", engine:"edge", short:"en-US-AndrewNeural"},
+  {id:"en-US-ChristopherMultilingualNeural", name:"Microsoft Christopher Multilingual Online (Natural)", lang:"en-US", engine:"edge", short:"en-US-ChristopherMultilingualNeural"}
+];
+
+/* 拉语音：带一次重试 + 超时，避免单次网络抖动就让列表空白 */
+async function fetchVoicesPayload(){
+  for(let attempt=0; attempt<2; attempt++){
+    let ctl = null, timer = null;
+    try{
+      if(typeof AbortController!=="undefined"){ ctl = new AbortController(); timer = setTimeout(()=>ctl.abort(), 12000); }
+    }catch(e){ ctl = null; }
+    try{
+      const r = await fetch(api("/voices"), ctl ? {signal:ctl.signal} : undefined);
+      if(timer) clearTimeout(timer);
+      if(!r || !r.ok) throw new Error("HTTP " + (r && r.status));
+      const j = await r.json();
+      if(j && Array.isArray(j.voices) && j.voices.length) return j;
+    }catch(e){
+      if(timer) clearTimeout(timer);
+      /* 重试一次 */
+    }
+  }
+  return null;
+}
+
 async function loadVoices(){
+  let j = null, usedFallback = false;
   try{
-    const r = await fetch(api("/voices"));
-    const j = await r.json();
+    j = await fetchVoicesPayload();
+    if(!j){
+      /* 拉取失败/超时/空 → 用兜底表，保证下拉不空 */
+      usedFallback = true;
+      j = { ok:true, engines:[{id:"edge",label:"Edge 在线神经语音",ok:true,note:"兜底音色（离线缓存）",count:FALLBACK_VOICES.length}], voices:FALLBACK_VOICES };
+    }
     const all = j.voices || [];
     state.voices = all.filter(isSupportedVoice);
+    if(!state.voices.length){
+      usedFallback = true;
+      state.voices = FALLBACK_VOICES.slice();
+    }
     const sel = $("voice"); sel.innerHTML = "";
     const groups = [
       {label:"Edge 在线神经语音（推荐 · 支持音调）", t:v=>v.engine==="edge"},
@@ -1041,12 +1085,30 @@ async function loadVoices(){
     $("engInfo").innerHTML = (j.engines||[]).filter(e=>e.ok).map(e=>
       `<span class="pill" title="${e.note}"><span class="dot ${e.ok?"ok":"err"}"></span>${e.id} · ${e.count} 语音</span>`
     ).join(" ");
-    $("status").textContent = "就绪 · 中英/多语 " + state.voices.length + " 个语音（已从 " + all.length + " 中筛选）";
+    $("status").textContent = (usedFallback ? "语音服务暂不可用 · 已启用内置音色 " : "就绪 · 中英/多语 ")
+      + state.voices.length + " 个语音（已从 " + all.length + " 中筛选）";
     /* URL 带稿导入发生在语音表加载之前，那时徽章拿不到音色名 —— 这里补刷一次 */
     renderSents();
   }catch(e){
-    $("status").textContent = "连不上 TTS 服务：" + e.message;
-    $("engInfo").innerHTML = '<span class="pill"><span class="dot err"></span>服务未启动</span>';
+    /* 任何意外都兜底，绝不让音色下拉空白 */
+    state.voices = FALLBACK_VOICES.slice();
+    try{
+      const sel = $("voice"); sel.innerHTML = "";
+      const og = document.createElement("optgroup"); og.label = "内置音色（离线缓存）";
+      state.voices.forEach(v=>{
+        const o = document.createElement("option");
+        o.value = v.id; o.textContent = `${v.name.replace(/^Microsoft\s+/,"")} [${v.lang}]`;
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+      [["voiceZh","zh",v=>voiceLang(v)==="zh"],["voiceEn","en",v=>voiceLang(v)==="en"],["voiceMix","mix",v=>/multilingual/i.test(v.name||"")||voiceLang(v)==="zh"]].forEach(cfg=>{
+        const s=$(cfg[0]); if(!s) return;
+        fillVoiceSelect(s, state.voices.filter(cfg[2]), cfg[1]==="en"?"edge:en-US-ChristopherNeural":"edge:zh-CN-YunyangNeural", false);
+      });
+    }catch(_){}
+    $("status").textContent = "语音服务连接异常 · 已启用内置音色（" + e.message + "）";
+    $("engInfo").innerHTML = '<span class="pill"><span class="dot err"></span>内置音色模式</span>';
+    renderSents();
   }
 }
 
@@ -1185,7 +1247,7 @@ const SAMPLE =
 "[男1] That's terrible. Scientists say even one bad night can cut your memory performance by a quarter.[停顿10秒]";
 
 
-const FRONT_VER = "12.18"; /* 2026-12-18 前端修复版：Ryan→Christopher；页脚以本地版本为准，后端仅作兜底 */
+const FRONT_VER = "12.19"; /* 2026-12-21 音色列表兜底修复版；页脚以本地版本为准，后端仅作兜底 */
 function refreshVersion(){
   $("verNum").textContent = "v" + FRONT_VER;
   fetch(api("/version")).then(r=>r.json()).then(j=>{
@@ -1320,7 +1382,7 @@ function init(){
 init();
 </script>
 <div class="corner" id="cornerVer">
-  Powered by CreativeLearner · <span id="verNum">v12.18</span>
+  Powered by CreativeLearner · <span id="verNum">v12.19</span>
   <span class="sep">|</span><a href="/static/manual.html" id="manualLink" rel="noopener noreferrer" target="_blank">使用说明书</a>
   <span class="sep">|</span><a href="https://github.com/carfox163/aalts-tts-studio/releases/latest" rel="noopener noreferrer" target="_blank">绿色版下载</a>
   <span class="sep">|</span><a href="https://creativelearner.org" rel="noopener noreferrer" target="_blank">CreativeLearner AI数字化语言研学站</a>
