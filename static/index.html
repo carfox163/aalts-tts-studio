@@ -1247,12 +1247,16 @@ const SAMPLE =
 "[男1] That's terrible. Scientists say even one bad night can cut your memory performance by a quarter.[停顿10秒]";
 
 
-const FRONT_VER = "12.19"; /* 2026-12-21 音色列表兜底修复版；页脚以本地版本为准，后端仅作兜底 */
+const FRONT_VER = "12.20"; /* 2026-12-21 修复 init 早于 DOM 就绪导致 verNum 为 null 抛错、音色下拉全空；页脚以本地版本为准 */
 function refreshVersion(){
-  $("verNum").textContent = "v" + FRONT_VER;
+  /* 页脚 verNum 元素在本脚本块之后，若 init() 早于 DOM 解析完成，
+     $("verNum") 会是 null —— 必须判空，否则抛错会中断 init()，导致
+     后面的 loadVoices() 从不执行、音色下拉全空（v12.19 实测踩坑）。 */
+  const vn = $("verNum");
+  if(vn) vn.textContent = "v" + FRONT_VER;
   fetch(api("/version")).then(r=>r.json()).then(j=>{
     /* 后端版本更高时才采用，避免旧后端(12.17)覆盖前端修复版号 */
-    if(j && j.version && String(j.version) < FRONT_VER){ $("verNum").textContent = "v" + FRONT_VER; }
+    if(j && j.version && String(j.version) < FRONT_VER){ const v = $("verNum"); if(v) v.textContent = "v" + FRONT_VER; }
   }).catch(()=>{});
   /* 说明书链接跟随 sharecode（云端网关要求每请求带码），本地则不带 */
   if($("manualLink")) $("manualLink").href = api("/static/manual.html");
@@ -1379,10 +1383,13 @@ function init(){
   loadVoices();
   if(!$("text").value){ $("text").value = SAMPLE; renderSents(); }
 }
-init();
+/* 页脚 cornerVer 在本脚本块之后，脚本执行时它可能还没进 DOM。
+   放到 DOMContentLoaded 之后再 init，确保所有元素（含 verNum）都已解析。 */
+if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
 </script>
 <div class="corner" id="cornerVer">
-  Powered by CreativeLearner · <span id="verNum">v12.19</span>
+  Powered by CreativeLearner · <span id="verNum">v12.20</span>
   <span class="sep">|</span><a href="/static/manual.html" id="manualLink" rel="noopener noreferrer" target="_blank">使用说明书</a>
   <span class="sep">|</span><a href="https://github.com/carfox163/aalts-tts-studio/releases/latest" rel="noopener noreferrer" target="_blank">绿色版下载</a>
   <span class="sep">|</span><a href="https://creativelearner.org" rel="noopener noreferrer" target="_blank">CreativeLearner AI数字化语言研学站</a>
